@@ -552,7 +552,7 @@ class OverlayService : Service() {
             if (keywordHandled || !voiceCaptureActive || speechRecognizer !== recognizer) return
             keywordHandled = true
             stopSpeechRecognizerOnly()
-            voiceRouteAwaitingTts = voiceAudioManager != null
+            voiceRouteAwaitingTts = bluetoothScoStarted
             speakAiMessage("在！我在，有什麼事？")
             if (!voiceRouteAwaitingTts) releaseVoiceAudioRoute()
         }
@@ -660,6 +660,8 @@ class OverlayService : Service() {
                     bluetoothScoStarted = audio.setCommunicationDevice(bluetoothDevice)
                     if (!bluetoothScoStarted) {
                         previousAudioMode?.let { audio.mode = it }
+                        voiceAudioManager = null
+                        previousAudioMode = null
                         previousCommunicationDevice = null
                     }
                 } else {
@@ -788,12 +790,6 @@ class OverlayService : Service() {
                 ttsReady = languageResult != TextToSpeech.LANG_MISSING_DATA &&
                     languageResult != TextToSpeech.LANG_NOT_SUPPORTED
                 textToSpeech?.setSpeechRate(1.0f)
-                textToSpeech?.setAudioAttributes(
-                    android.media.AudioAttributes.Builder()
-                        .setUsage(android.media.AudioAttributes.USAGE_VOICE_COMMUNICATION)
-                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH)
-                        .build()
-                )
                 if (ttsReady) {
                     pendingAiSpeech?.also {
                         pendingAiSpeech = null
@@ -809,6 +805,17 @@ class OverlayService : Service() {
             pendingAiSpeech = message
             return
         }
+        textToSpeech?.setAudioAttributes(
+            android.media.AudioAttributes.Builder()
+                .setUsage(
+                    if (bluetoothScoStarted && voiceRouteAwaitingTts)
+                        android.media.AudioAttributes.USAGE_VOICE_COMMUNICATION
+                    else
+                        android.media.AudioAttributes.USAGE_MEDIA
+                )
+                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH)
+                .build()
+        )
         textToSpeech?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) {
                 handler.post {
