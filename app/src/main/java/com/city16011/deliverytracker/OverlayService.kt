@@ -902,14 +902,14 @@ class OverlayService : Service() {
                     handler.postDelayed({ if (voiceConversationActive) startVoiceCapture(true, hadSpeech) }, 250L); return
                 }
                 val utterance = normalized.firstOrNull().orEmpty()
-                if (normalized.any { p -> listOf("助手", "住手", "主手").any(p::contains) } &&
-                    normalized.all { p -> listOf("助手", "住手", "主手").any(p::contains) }
-                ) {
-                    voiceRouteAwaitingTts = true
+                val wakeWords = listOf("助手", "住手", "主手")
+                val wakeWord = wakeWords.firstOrNull { utterance.startsWith(it) }
+                val commandAfterWake = if (wakeWord != null) utterance.removePrefix(wakeWord).trim() else utterance
+                voiceRouteAwaitingTts = true
+                if (wakeWord != null && commandAfterWake.isBlank()) {
                     speakAiMessage("我在。", continueConversation = true)
                 } else {
-                    voiceRouteAwaitingTts = true
-                    handleVoiceUtterance(utterance)
+                    handleVoiceUtterance(commandAfterWake)
                 }
             }
             override fun onError(error: Int) {
