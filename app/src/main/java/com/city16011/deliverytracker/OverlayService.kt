@@ -863,14 +863,14 @@ class OverlayService : Service() {
             speakAiMessage("第" + (index + 1) + "筆現金單，金額" + formatMoney(amount) + "元。請說確認或取消。", continueConversation = true)
             return
         }
-        speakAiMessage("我可以查 APP 資料。", continueConversation = true)
+        speakAiMessage("這個沒設定。", continueConversation = true)
     }
 
     private fun startVoiceCapture(keepAudioRoute: Boolean = false, resetIdleTimeout: Boolean = true) {
         if (!voiceConversationActive || voiceCaptureActive || aiSpeechActive) return
         if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             voiceConversationActive = false
-            speakAiMessage("要使用語音球呼叫助手，請先開啟助手主畫面並允許麥克風權限。"); return
+            speakAiMessage("這個沒設定。"); return
         }
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
             endVoiceConversation(); speakAiMessage("目前手機沒有可用的語音辨識服務。"); return
