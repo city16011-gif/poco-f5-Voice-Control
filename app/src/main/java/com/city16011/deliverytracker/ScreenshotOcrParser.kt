@@ -1,6 +1,7 @@
 package com.city16011.deliverytracker
 
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -300,6 +301,12 @@ object ScreenshotOcrParser {
                                 val needsBonusRecheck = bonusAmount == null
                                 val needsCashRecheck = !hasCash
                                 if (needsBonusRecheck || needsCashRecheck) {
+                                    val checkingMessage = when {
+                                        needsBonusRecheck && needsCashRecheck -> "加成和現金標記可能漏抓，正在補辨識"
+                                        needsBonusRecheck -> "加成可能漏抓，正在補辨識"
+                                        else -> "現金標記可能漏抓，正在補辨識"
+                                    }
+                                    speakAiStatus(context, checkingMessage)
                                     runTargetedSmallCardRecheck(
                                         savedFile,
                                         needsBonusRecheck,
@@ -314,6 +321,16 @@ object ScreenshotOcrParser {
                                         postResult(mainHandler, onComplete) {
                                             store.upsertOrder(completedOrder)
                                             onOrderDetected?.invoke(completedOrder)
+                                            when {
+                                                recoveredBonus && recoveredCash ->
+                                                    speakAiStatus(context, "加成和現金標記都補上了")
+                                                recoveredBonus ->
+                                                    speakAiStatus(context, "加成已補上")
+                                                recoveredCash ->
+                                                    speakAiStatus(context, "現金標記已確認")
+                                                else ->
+                                                    speakAiStatus(context, "補辨識完成，沒有確認到漏抓資料")
+                                            }
                                             OcrParseResult(
                                                 order = completedOrder,
                                                 rawText = raw + "\n" + extra,
@@ -350,6 +367,16 @@ object ScreenshotOcrParser {
      * 從保留的原始截圖重新裁剪小白單下方區域，放大後做原始／高對比兩次針對性 OCR。
      * 回傳 Pair(加成金額, 是否現金付款)；無可信結果時保留 null/false。
      */
+    private fun speakAiStatus(context: Context, message: String) {
+        runCatching {
+            context.startService(
+                Intent(context, OverlayService::class.java)
+                    .setAction(OverlayService.ACTION_AI_SPEAK)
+                    .putExtra(OverlayService.EXTRA_AI_SPEAK_TEXT, message)
+            )
+        }
+    }
+
     private fun runTargetedSmallCardRecheck(
         originalFile: File,
         checkBonus: Boolean,
