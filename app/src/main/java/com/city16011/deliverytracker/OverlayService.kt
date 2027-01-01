@@ -1330,7 +1330,7 @@ class OverlayService : Service() {
             paint.color = if (isDaytime) Color.rgb(30, 115, 220) else Color.rgb(18, 48, 92)
             canvas.drawRoundRect(base, dpF(4f), dpF(4f), paint)
 
-            // Three gold square pulse frames expand and contract outside the fixed gold frame.
+            // Three thick blue square pulse rings expand outward and contract in sequence.
             paint.style = Paint.Style.STROKE
             paint.strokeCap = Paint.Cap.SQUARE
             for (index in 0..2) {
@@ -1339,8 +1339,8 @@ class OverlayService : Service() {
                 )).toFloat()
                 val outward = dpF(2.0f + index * 3.5f + pulse * 3.0f)
                 val rect = RectF(base).apply { inset(-outward, -outward) }
-                paint.color = Color.argb((85 + pulse * 170).toInt(), 255, 205, 75)
-                paint.strokeWidth = dpF(3.2f)
+                paint.color = Color.argb((105 + pulse * 150).toInt(), 35, 145, 255)
+                paint.strokeWidth = dpF(4.0f)
                 canvas.drawRect(rect, paint)
             }
 
