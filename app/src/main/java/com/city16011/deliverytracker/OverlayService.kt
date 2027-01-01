@@ -948,7 +948,17 @@ class OverlayService : Service() {
         if (text.contains("重設時間") || text.contains("重置時間") ||
             text.contains("重設時間戳") || text.contains("重置時間戳")
         ) {
-            val orderAction = when {
+            speakAiMessage("這個沒設定。", continueConversation = true)
+            return
+        }
+
+        val completedQuery = text.contains("這單") || text.contains("完成頁") ||
+            text.contains("完成單") || (text.contains("第") && (text.contains("差額") || text.contains("資料")))
+        if (completedQuery) {
+            speakAiMessage(completedOrderReply(text), continueConversation = true)
+            return
+        }
+        val orderAction = when {
             text.contains("取消訂單") || text.contains("取消這筆") -> PendingOrderAction.CANCEL
             text.contains("已取餐") || text.contains("標記取餐") || text.contains("取餐狀態") -> PendingOrderAction.MARK_PICKED_UP
             text.contains("完成訂單") || text.contains("標記完成") || text.contains("送達") -> PendingOrderAction.MARK_DELIVERED
@@ -990,16 +1000,7 @@ class OverlayService : Service() {
             speakAiMessage(prompt + "請說確認或取消。", continueConversation = true)
             return
         }
-        speakAiMessage("這個沒設定。", continueConversation = true)
-            return
-        }
 
-        val completedQuery = text.contains("這單") || text.contains("完成頁") ||
-            text.contains("完成單") || (text.contains("第") && (text.contains("差額") || text.contains("資料")))
-        if (completedQuery) {
-            speakAiMessage(completedOrderReply(text), continueConversation = true)
-            return
-        }
         val amount = extractVoiceAmount(text)
         if (text.contains("現金") && amount == null) {
             speakAiMessage(todayStatsReply(text), continueConversation = true)
