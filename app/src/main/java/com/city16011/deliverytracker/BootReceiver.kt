@@ -20,7 +20,20 @@ class BootReceiver : BroadcastReceiver() {
         }
 
         val prefs = context.getSharedPreferences("ai_background_guard", Context.MODE_PRIVATE)
-        if (!prefs.getBoolean("ocr_monitor_enabled", false)) return
+        val monitorWasEnabled = prefs.getBoolean("ocr_monitor_enabled", false)
+
+        // 更新後一律通知懸浮球服務執行一次監聽狀態檢查：
+        // 已啟用者由下方恢復；尚未啟用者由 OverlayService 語音提醒。
+        if (action == Intent.ACTION_MY_PACKAGE_REPLACED && Settings.canDrawOverlays(context)) {
+            ContextCompat.startForegroundService(
+                context,
+                Intent(context, OverlayService::class.java).apply {
+                    this.action = OverlayService.ACTION_POST_UPDATE_CHECK
+                }
+            )
+        }
+
+        if (!monitorWasEnabled) return
 
         val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             android.Manifest.permission.READ_MEDIA_IMAGES
