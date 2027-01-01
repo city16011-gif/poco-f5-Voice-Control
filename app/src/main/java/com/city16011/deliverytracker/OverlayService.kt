@@ -61,6 +61,20 @@ class OverlayService : Service() {
     private var bubbleDiffBadge: TextView? = null
     private var idleBlueSweepDrawable: IdlePurpleRedSweepDrawable? = null
     private var idleBlueSweepActive = false
+    private var voiceBallActive = false
+    private var voiceBallDrawable: VoiceBallDrawable? = null
+    private var pendingIdleTap: Runnable? = null
+    private val voiceBallTick = object : Runnable {
+        override fun run() {
+            if (!voiceBallActive) return
+            voiceBallDrawable?.invalidateSelf()
+            handler.postDelayed(this, 16L)
+        }
+    }
+    private val voiceBallTimeout = Runnable {
+        stopVoiceBall()
+        updateBallValues()
+    }
     private val idleBlueSweepTick = object : Runnable {
         override fun run() {
             if (!idleBlueSweepActive) return
@@ -164,6 +178,7 @@ class OverlayService : Service() {
     override fun onTaskRemoved(rootIntent: Intent?) {
         handler.removeCallbacks(tick)
         stopIdleBlueSweep()
+        stopVoiceBall()
         detachSafely()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
@@ -173,6 +188,7 @@ class OverlayService : Service() {
     override fun onDestroy() {
         handler.removeCallbacks(tick)
         stopIdleBlueSweep()
+        stopVoiceBall()
         detachSafely()
         super.onDestroy()
     }
@@ -351,12 +367,61 @@ class OverlayService : Service() {
                 true
             }
             MotionEvent.ACTION_UP -> {
-                if (!ballMoved) setExpanded(!expanded)
+                if (!ballMoved) handleBallTap()
                 true
             }
             MotionEvent.ACTION_CANCEL -> true
             else -> false
         }
+    }
+
+    private fun handleBallTap() {
+        if (!isIdleZeroBall()) {
+            pendingIdleTap?.let(handler::removeCallbacks)
+            pendingIdleTap = null
+            setExpanded(!expanded)
+            return
+        }
+        val pending = pendingIdleTap
+        if (pending != null) {
+            handler.removeCallbacks(pending)
+            pendingIdleTap = null
+            startVoiceBall()
+        } else {
+            val singleTap = Runnable {
+                pendingIdleTap = null
+                if (isIdleZeroBall()) setExpanded(!expanded)
+            }
+            pendingIdleTap = singleTap
+            handler.postDelayed(singleTap, DOUBLE_TAP_TIMEOUT_MS)
+        }
+    }
+
+    private fun isIdleZeroBall(): Boolean {
+        if (!attached || expanded || ocrPreviewActive) return false
+        val active = store.getActiveOrders()
+        if (active.isNotEmpty()) return false
+        val all = store.getAllOrders()
+        val hasCash = active.any { it.hasCashPayment || it.cashCollected > 0.0 }
+        return !hasCash && getUberDayBadgeTotal(active, all) <= 0
+    }
+
+    private fun startVoiceBall() {
+        if (!isIdleZeroBall()) return
+        voiceBallActive = true
+        voiceBallDrawable = VoiceBallDrawable()
+        bubble?.background = voiceBallDrawable
+        handler.removeCallbacks(voiceBallTick)
+        handler.post(voiceBallTick)
+        handler.removeCallbacks(voiceBallTimeout)
+        handler.postDelayed(voiceBallTimeout, VOICE_BALL_DURATION_MS)
+    }
+
+    private fun stopVoiceBall() {
+        voiceBallActive = false
+        handler.removeCallbacks(voiceBallTick)
+        handler.removeCallbacks(voiceBallTimeout)
+        voiceBallDrawable = null
     }
 
     private fun createPanelDragListener() = View.OnTouchListener { _, event ->
@@ -1073,6 +1138,10 @@ class OverlayService : Service() {
 
     private fun updateIdleBlueSweep(idle: Boolean, hasExtraContent: Boolean) {
         val ball = bubble ?: return
+        if (voiceBallActive) {
+            voiceBallDrawable?.let { ball.background = it }
+            return
+        }
         if (idle) {
             if (idleBlueSweepDrawable == null) {
                 idleBlueSweepDrawable = IdlePurpleRedSweepDrawable()
@@ -1088,6 +1157,69 @@ class OverlayService : Service() {
             idleBlueSweepDrawable = null
             ball.background = bubbleBlueBackground(hasExtraContent)
         }
+    }
+
+    private inner class VoiceBallDrawable : android.graphics.drawable.Drawable() {
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val density = resources.displayMetrics.density
+        private fun dpF(value: Float) = value * density
+
+        override fun draw(canvas: Canvas) {
+            val b = bounds
+            val width = b.width().toFloat()
+            val height = b.height().toFloat()
+            if (width <= 0f || height <= 0f) return
+            val cx = b.exactCenterX()
+            val cy = b.exactCenterY()
+            val radius = minOf(width, height) * 0.48f
+            val pulse = (0.5 + 0.5 * kotlin.math.sin(
+                android.os.SystemClock.uptimeMillis().toDouble() * (2.0 * Math.PI / 1050.0)
+            )).toFloat()
+            val glowAlpha = (105 + pulse * 145).toInt().coerceIn(0, 255)
+
+            // Three thick blue breathing rings.
+            paint.shader = null
+            paint.style = Paint.Style.STROKE
+            paint.strokeCap = Paint.Cap.ROUND
+            paint.color = Color.argb(glowAlpha, 35, 155, 255)
+            paint.strokeWidth = dpF(3.8f)
+            canvas.drawCircle(cx, cy, radius - dpF(2.5f), paint)
+            paint.alpha = (glowAlpha * 0.88f).toInt()
+            paint.strokeWidth = dpF(3.4f)
+            canvas.drawCircle(cx, cy, radius - dpF(7.5f), paint)
+            paint.alpha = (glowAlpha * 0.76f).toInt()
+            paint.strokeWidth = dpF(3.0f)
+            canvas.drawCircle(cx, cy, radius - dpF(12.0f), paint)
+
+            // Blue interior and gold frame.
+            paint.style = Paint.Style.FILL
+            paint.alpha = 255
+            paint.color = Color.rgb(8, 24, 55)
+            canvas.drawCircle(cx, cy, radius - dpF(15.0f), paint)
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = dpF(2.8f)
+            paint.color = Color.rgb(255, 205, 75)
+            canvas.drawCircle(cx, cy, radius - dpF(15.0f), paint)
+
+            // Three separate blue breathing light bars; TextView is drawn above this background.
+            val barAlpha = (100 + pulse * 155).toInt().coerceIn(0, 255)
+            paint.strokeWidth = dpF(3.0f)
+            paint.strokeCap = Paint.Cap.ROUND
+            paint.color = Color.argb(barAlpha, 55, 180, 255)
+            val halfLength = radius * 0.43f
+            val gap = dpF(5.5f)
+            for (index in -1..1) {
+                val y = cy + index * gap
+                canvas.drawLine(cx - halfLength, y, cx + halfLength, y, paint)
+            }
+            paint.strokeCap = Paint.Cap.BUTT
+        }
+
+        override fun setAlpha(alpha: Int) { paint.alpha = alpha }
+        override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) {
+            paint.colorFilter = colorFilter
+        }
+        override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
     }
 
     private fun stopIdleBlueSweep() {
@@ -1311,7 +1443,10 @@ class OverlayService : Service() {
         formatClock(((nowMs - startMs) / 1000L).coerceAtLeast(0L))
 
     private fun detachSafely() {
+        pendingIdleTap?.let(handler::removeCallbacks)
+        pendingIdleTap = null
         stopIdleBlueSweep()
+        stopVoiceBall()
         dismissImagePopup()
         val target = root ?: return
         attached = false
@@ -1358,6 +1493,8 @@ class OverlayService : Service() {
         private const val ACTION_DELIVER_ORDER = "deliver"
         private const val CHANNEL_ID = "overlay_fg_channel"
         private const val NOTIFICATION_ID = 1001
+        private const val DOUBLE_TAP_TIMEOUT_MS = 280L
+        private const val VOICE_BALL_DURATION_MS = 10_000L
     }
 }
 
