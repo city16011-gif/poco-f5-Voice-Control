@@ -108,6 +108,8 @@ class OverlayService : Service() {
     private var pendingCashWrite: PendingCashWrite? = null
     private var pendingOrderWrite: PendingOrderWrite? = null
     private var pendingBackupDestination = false
+    private var pendingCompletedDate: String? = null
+    private var pendingCompletedDateAtMs = 0L
     private val pendingCashTimeout = Runnable {
         val hadPendingWrite = pendingCashWrite != null || pendingOrderWrite != null
         pendingCashWrite = null
@@ -754,9 +756,9 @@ class OverlayService : Service() {
         }.start()
     }
 
-    private fun completedOrderReply(question: String): String {
+    private fun completedOrderReply(question: String, dateOverride: String? = null): String {
         val prefs = getSharedPreferences("voice_completed_selection", MODE_PRIVATE)
-        val date = prefs.getString("date", null) ?: SimpleDateFormat(
+        val date = dateOverride ?: parseCompletedDate(question) ?: prefs.getString("date", null) ?: SimpleDateFormat(
             "yyyy-MM-dd", Locale.TAIWAN
         ).format(java.util.Date(System.currentTimeMillis() - 4L * 60L * 60L * 1000L))
         val dayOrders = store.getCompletedOrdersByDate(date)
@@ -766,7 +768,7 @@ class OverlayService : Service() {
         val selectedId = prefs.getString("order_id", "").orEmpty()
         val selectedIndex = dayOrders.indexOfFirst { it.orderId == selectedId }
         val index = when {
-            ordinal != null -> ordinal - 1
+            ordinal != null -> dayOrders.size - ordinal
             selectedIndex >= 0 -> selectedIndex
             else -> 0
         }
@@ -793,12 +795,50 @@ class OverlayService : Service() {
         }
     }
 
+    private fun parseCompletedDate(question: String): String? {
+        val match = Regex("""(?:(\\d{4})[年/-])?(\\d{1,2})[月/-](\\d{1,2})(?:日|號|号)?""").find(question) ?: return null
+        val yearText = match.groupValues[1]
+        val month = match.groupValues[2].toIntOrNull() ?: return null
+        val day = match.groupValues[3].toIntOrNull() ?: return null
+        if (month !in 1..12 || day !in 1..31) return null
+        val calendar = Calendar.getInstance(Locale.TAIWAN)
+        var year = yearText.toIntOrNull() ?: calendar.get(Calendar.YEAR)
+        calendar.clear()
+        calendar.setLenient(false)
+        return runCatching {
+            calendar.set(year, month - 1, day, 4, 0, 0)
+            calendar.timeInMillis
+            if (yearText.isBlank() && calendar.timeInMillis > System.currentTimeMillis()) {
+                year -= 1
+                calendar.set(year, month - 1, day, 4, 0, 0)
+                calendar.timeInMillis
+            }
+            SimpleDateFormat("yyyy-MM-dd", Locale.TAIWAN).format(calendar.time)
+        }.getOrNull()
+    }
+
+    private fun completedDateSummaryReply(date: String): String {
+        val orders = store.getCompletedOrdersByDate(date)
+        pendingCompletedDate = if (orders.isEmpty()) null else date
+        pendingCompletedDateAtMs = if (orders.isEmpty()) 0L else System.currentTimeMillis()
+        val label = runCatching {
+            SimpleDateFormat("M月d號", Locale.TAIWAN).format(
+                SimpleDateFormat("yyyy-MM-dd", Locale.TAIWAN).parse(date)!!
+            )
+        }.getOrDefault(date)
+        return if (orders.isEmpty()) {
+            "$label沒有完成訂單。"
+        } else {
+            "$label共完成${orders.size}單，你要看第幾筆？"
+        }
+    }
+
     /**
      * 語音導覽：只切換 APP 既有頁面，不改動頁面資料或原有功能。
      * 由懸浮語音球發出指令時，將 MainActivity 帶回前景。
      */
     private fun handleVoiceNavigation(text: String): Boolean {
-        val wantsNavigation = listOf("打開", "開啟", "進入", "切換", "切到", "我要看", "看一下", "看", "回到", "返回", "顯示").any(text::contains)
+        val wantsNavigation = listOf("打開", "開啟", "進入", "切換", "切到", "我要看", "看一下", "回到", "返回", "顯示").any(text::contains)
         val targetTab = when {
             text.contains("設定") -> 3
             text.contains("完成") -> 2
@@ -958,6 +998,32 @@ class OverlayService : Service() {
             speakAiMessage("前輪基準" + formatMoney(tire.front) + tire.unit + "，後輪基準" + formatMoney(tire.rear) + tire.unit + "。" + sensor, continueConversation = true)
             return
         }
+        val completedOrdinal = extractCashOrdinal(text)
+        val waitingCompletedDate = pendingCompletedDate?.takeIf {
+            System.currentTimeMillis() - pendingCompletedDateAtMs <= 30_000L
+        }
+        if (waitingCompletedDate != null && completedOrdinal != null) {
+            pendingCompletedDate = null
+            pendingCompletedDateAtMs = 0L
+            speakAiMessage(completedOrderReply(text, waitingCompletedDate), continueConversation = true)
+            return
+        }
+        if (pendingCompletedDate != null && waitingCompletedDate == null) {
+            pendingCompletedDate = null
+            pendingCompletedDateAtMs = 0L
+        }
+
+        if (text.contains("查") && (text.contains("完成") || text.contains("訂單") || parseCompletedDate(text) != null)) {
+            val queryDate = parseCompletedDate(text) ?: getSharedPreferences("voice_completed_selection", MODE_PRIVATE)
+                .getString("date", null) ?: SimpleDateFormat("yyyy-MM-dd", Locale.TAIWAN)
+                .format(java.util.Date(System.currentTimeMillis() - 4L * 60L * 60L * 1000L))
+            if (completedOrdinal != null) {
+                speakAiMessage(completedOrderReply(text, queryDate), continueConversation = true)
+            } else {
+                speakAiMessage(completedDateSummaryReply(queryDate), continueConversation = true)
+            }
+            return
+        }
         if (handleVoiceNavigation(text)) return
 
         if (text.contains("重設時間") || text.contains("重置時間") ||
@@ -967,10 +1033,8 @@ class OverlayService : Service() {
             return
         }
 
-        val completedQuery = text.contains("這單") || text.contains("完成頁") ||
-            text.contains("完成單") || text.contains("完成訂單") ||
-            text.contains("查這天") || text.contains("查當天") ||
-            text.contains("這天完成") || text.contains("當天完成") ||
+        val completedQuery = text.contains("這單") ||
+            ((text.contains("完成單") || text.contains("完成訂單")) && completedOrdinal != null) ||
             (text.contains("第") && (text.contains("差額") || text.contains("資料")))
         if (completedQuery) {
             speakAiMessage(completedOrderReply(text), continueConversation = true)
