@@ -205,116 +205,106 @@ object ScreenshotOcrParser {
             return
         }
 
-        // 第一遍優先使用灰階／對比增強圖；若增強圖建立失敗才退回原裁切圖。
-        val cashEnhanced = createCashContrastBitmap(target!!)
-        val firstPassBitmap = cashEnhanced ?: target!!
-        recognizer.process(InputImage.fromBitmap(firstPassBitmap, 0))
-            .addOnSuccessListener { visionText ->
-                val raw = visionText.text.orEmpty()
-                val previewBadgeStacked = detectTopBadgeOrderType(visionText, null)
-                val previewFare = extractMainDollarFare(visionText)
-                val previewCardText = nonThumbnailOcrText(visionText)
-                val previewFallback = hasMainOrderFallbackFields(previewFare, previewCardText)
-                val previewHasFareAndDistance = previewFare != null && previewFare > 0.0 &&
-                    Regex("""[（(]?\s*\+?\s*\d(?:\.\d)?\s*(?:km|公里)""", RegexOption.IGNORE_CASE)
-                        .containsMatchIn(previewCardText)
-                val firstPassComplete = previewFallback ||
-                    (previewBadgeStacked != null && previewHasFareAndDistance)
-
-                fun finishWithCashText(
-                    extraCashText: String,
-                    enhancedVisionText: com.google.mlkit.vision.text.Text? = null
-                ) {
-                    val badgeStacked = detectTopBadgeOrderType(visionText, enhancedVisionText)
-                    val mainFare = extractMainDollarFare(visionText)
-                        ?: enhancedVisionText?.let { extractMainDollarFare(it) }
-                    val fallbackText = nonThumbnailOcrText(visionText) + "\n" +
-                        nonThumbnailOcrText(enhancedVisionText)
-                    val fallbackValid = hasMainOrderFallbackFields(mainFare, fallbackText)
-                    if (badgeStacked == null && !fallbackValid) {
-                        android.util.Log.d(
-                            "ScreenshotOcrParser",
-                            "ORDER_REJECTED no_top_badge_and_fallback_incomplete fare=$mainFare text=[$fallbackText]"
-                        )
-                        croppedFile?.let { runCatching { it.delete() } }
-                        postResult(
-                            mainHandler,
-                            onComplete,
-                            Result.failure(IllegalStateException("未讀到頂部訂單徽章，且主金額／公里／分鐘資料不完整，已略過"))
-                        )
-                        return
-                    }
-
-                    val hasCash = isCashPaymentText(raw) || isCashPaymentText(extraCashText) ||
-                        isCashPaymentText(enhancedVisionText?.text.orEmpty())
-                    val bonusAmount = extractBonusAmount(visionText, enhancedVisionText, croppedPath)
-                    android.util.Log.d(
-                        "ScreenshotOcrParser",
-                        "ORDER_TYPE badgeStacked=$badgeStacked fallbackValid=$fallbackValid mainFare=$mainFare firstPassComplete=$firstPassComplete"
+        // 固定兩遍：第一遍掃描裁剪後的原始圖，第二遍掃描同一裁剪圖的增強灰階版本。
+        val originalBitmap = target!!
+        recognizer.process(InputImage.fromBitmap(originalBitmap, 0))
+            .addOnSuccessListener { originalVisionText ->
+                val enhancedBitmap = createCashContrastBitmap(originalBitmap)
+                if (enhancedBitmap == null) {
+                    releaseBitmaps(cropped!!, originalBitmap)
+                    croppedFile?.let { runCatching { it.delete() } }
+                    postResult(
+                        mainHandler,
+                        onComplete,
+                        Result.failure(IllegalStateException("無法建立第二遍增強灰階圖片"))
                     )
-                    val plusDetected = raw.contains("+") || raw.contains("＋") ||
-                        extraCashText.contains("+") || extraCashText.contains("＋")
-                    val stackedSegment = if (badgeStacked == true || plusDetected) {
-                        extractStackedAddOnData(visionText, enhancedVisionText)
-                    } else null
-                    val parsed = buildOrderFromText(
-                        raw, croppedPath, hasCash, extraCashText, bonusAmount,
-                        mainFareOverride = mainFare,
-                        stackedFareOverride = stackedSegment?.first,
-                        stackedDistanceOverride = stackedSegment?.second,
-                        isStackedOverride = badgeStacked
-                    )
-                    val finalOrder = when {
-                        forceNewOrder -> parsed.copy(
-                            orderId = "OCR_RELOAD_${System.currentTimeMillis()}_${java.util.UUID.randomUUID().toString().take(8)}",
-                            createdAtMs = orderCreatedAtMs ?: parsed.createdAtMs,
-                            displayOrderId = parsed.displayOrderId.ifBlank { parsed.orderId }
-                        )
-                        existingOrder != null -> parsed.copy(
-                            orderId = existingOrder.orderId,
-                            groupId = existingOrder.groupId,
-                            isStacked = existingOrder.isStacked,
-                            cashCollected = existingOrder.cashCollected,
-                            createdAtMs = existingOrder.createdAtMs,
-                            pickedUpAtMs = existingOrder.pickedUpAtMs,
-                            deliveredAtMs = existingOrder.deliveredAtMs,
-                            isCompleted = existingOrder.isCompleted,
-                            isCancelled = existingOrder.isCancelled,
-                            displayOrderId = existingOrder.displayOrderId,
-                            timerStartedAtMs = existingOrder.timerStartedAtMs
-                        )
-                        else -> parsed
-                    }
-                    postResult(mainHandler, onComplete) {
-                        store.upsertOrder(finalOrder)
-                        onOrderDetected?.invoke(finalOrder)
-                        OcrParseResult(order = finalOrder, rawText = raw)
-                    }
-                }
-
-                if (firstPassComplete) {
-                    // 灰階第一遍資料已完整：直接正式建單，不再跑第二遍。
-                    cashEnhanced?.let { if (!it.isRecycled) it.recycle() }
-                    releaseBitmaps(cropped!!, target!!)
-                    finishWithCashText("", null)
-                } else if (firstPassBitmap !== target) {
-                    // 灰階第一遍資料不足：才用原始裁切圖做第二遍補讀。
-                    recognizer.process(InputImage.fromBitmap(target!!, 0))
-                        .addOnSuccessListener { originalText ->
-                            val extra = originalText.text.orEmpty()
-                            cashEnhanced?.let { if (!it.isRecycled) it.recycle() }
-                            releaseBitmaps(cropped!!, target!!)
-                            finishWithCashText(extra, originalText)
-                        }
-                        .addOnFailureListener {
-                            cashEnhanced?.let { if (!it.isRecycled) it.recycle() }
-                            releaseBitmaps(cropped!!, target!!)
-                            finishWithCashText("", null)
-                        }
                 } else {
-                    // 灰階圖無法建立，第一遍只能使用原圖；不重複辨識同一張圖。
-                    releaseBitmaps(cropped!!, target!!)
-                    finishWithCashText("", null)
+                    recognizer.process(InputImage.fromBitmap(enhancedBitmap, 0))
+                        .addOnSuccessListener { enhancedVisionText ->
+                            val raw = originalVisionText.text.orEmpty()
+                            val extra = enhancedVisionText.text.orEmpty()
+                            val badgeStacked = detectTopBadgeOrderType(originalVisionText, enhancedVisionText)
+                            val mainFare = extractMainDollarFare(originalVisionText)
+                                ?: extractMainDollarFare(enhancedVisionText)
+                            val fallbackText = nonThumbnailOcrText(originalVisionText) + "\n" +
+                                nonThumbnailOcrText(enhancedVisionText)
+                            val fallbackValid = hasMainOrderFallbackFields(mainFare, fallbackText)
+                            if (badgeStacked == null && !fallbackValid) {
+                                android.util.Log.d(
+                                    "ScreenshotOcrParser",
+                                    "ORDER_REJECTED no_top_badge_and_fallback_incomplete fare=$mainFare text=[$fallbackText]"
+                                )
+                                enhancedBitmap.recycle()
+                                releaseBitmaps(cropped!!, originalBitmap)
+                                croppedFile?.let { runCatching { it.delete() } }
+                                postResult(
+                                    mainHandler,
+                                    onComplete,
+                                    Result.failure(IllegalStateException("未讀到頂部訂單徽章，且主金額／公里／分鐘資料不完整，已略過"))
+                                )
+                            } else {
+                                val hasCash = isCashPaymentText(raw) || isCashPaymentText(extra)
+                                val bonusAmount = extractBonusAmount(
+                                    originalVisionText,
+                                    enhancedVisionText,
+                                    croppedPath
+                                )
+                                android.util.Log.d(
+                                    "ScreenshotOcrParser",
+                                    "ORDER_TYPE badgeStacked=$badgeStacked fallbackValid=$fallbackValid mainFare=$mainFare"
+                                )
+                                val plusDetected = raw.contains("+") || raw.contains("＋") ||
+                                    extra.contains("+") || extra.contains("＋")
+                                val stackedSegment = if (badgeStacked == true || plusDetected) {
+                                    extractStackedAddOnData(originalVisionText, enhancedVisionText)
+                                } else null
+                                val parsed = buildOrderFromText(
+                                    raw,
+                                    croppedPath,
+                                    hasCash,
+                                    extra,
+                                    bonusAmount,
+                                    mainFareOverride = mainFare,
+                                    stackedFareOverride = stackedSegment?.first,
+                                    stackedDistanceOverride = stackedSegment?.second,
+                                    isStackedOverride = badgeStacked
+                                )
+                                val finalOrder = when {
+                                    forceNewOrder -> parsed.copy(
+                                        orderId = "OCR_RELOAD_${System.currentTimeMillis()}_${java.util.UUID.randomUUID().toString().take(8)}",
+                                        createdAtMs = orderCreatedAtMs ?: parsed.createdAtMs,
+                                        displayOrderId = parsed.displayOrderId.ifBlank { parsed.orderId }
+                                    )
+                                    existingOrder != null -> parsed.copy(
+                                        orderId = existingOrder.orderId,
+                                        groupId = existingOrder.groupId,
+                                        isStacked = existingOrder.isStacked,
+                                        cashCollected = existingOrder.cashCollected,
+                                        createdAtMs = existingOrder.createdAtMs,
+                                        pickedUpAtMs = existingOrder.pickedUpAtMs,
+                                        deliveredAtMs = existingOrder.deliveredAtMs,
+                                        isCompleted = existingOrder.isCompleted,
+                                        isCancelled = existingOrder.isCancelled,
+                                        displayOrderId = existingOrder.displayOrderId,
+                                        timerStartedAtMs = existingOrder.timerStartedAtMs
+                                    )
+                                    else -> parsed
+                                }
+                                enhancedBitmap.recycle()
+                                releaseBitmaps(cropped!!, originalBitmap)
+                                postResult(mainHandler, onComplete) {
+                                    store.upsertOrder(finalOrder)
+                                    onOrderDetected?.invoke(finalOrder)
+                                    OcrParseResult(order = finalOrder, rawText = raw + "\n" + extra)
+                                }
+                            }
+                        }
+                        .addOnFailureListener { err ->
+                            if (!enhancedBitmap.isRecycled) enhancedBitmap.recycle()
+                            releaseBitmaps(cropped!!, originalBitmap)
+                            croppedFile?.let { runCatching { it.delete() } }
+                            postResult(mainHandler, onComplete, Result.failure(err))
+                        }
                 }
             }
             .addOnFailureListener { err ->
