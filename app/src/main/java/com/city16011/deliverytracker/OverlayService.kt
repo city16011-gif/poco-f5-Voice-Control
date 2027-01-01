@@ -1170,49 +1170,69 @@ class OverlayService : Service() {
             val width = b.width().toFloat()
             val height = b.height().toFloat()
             if (width <= 0f || height <= 0f) return
+
             val cx = b.exactCenterX()
             val cy = b.exactCenterY()
             val radius = minOf(width, height) * 0.48f
-            val pulse = (0.5 + 0.5 * kotlin.math.sin(
-                android.os.SystemClock.uptimeMillis().toDouble() * (2.0 * Math.PI / 1050.0)
-            )).toFloat()
-            val glowAlpha = (105 + pulse * 145).toInt().coerceIn(0, 255)
+            val innerRadius = radius - dpF(17.0f)
+            val time = android.os.SystemClock.uptimeMillis().toDouble() / 1000.0
 
-            // Three thick blue breathing rings.
+            // Three thick blue breathing rings, all OUTSIDE the gold frame.
             paint.shader = null
             paint.style = Paint.Style.STROKE
             paint.strokeCap = Paint.Cap.ROUND
-            paint.color = Color.argb(glowAlpha, 35, 155, 255)
-            paint.strokeWidth = dpF(3.8f)
-            canvas.drawCircle(cx, cy, radius - dpF(2.5f), paint)
-            paint.alpha = (glowAlpha * 0.88f).toInt()
-            paint.strokeWidth = dpF(3.4f)
-            canvas.drawCircle(cx, cy, radius - dpF(7.5f), paint)
-            paint.alpha = (glowAlpha * 0.76f).toInt()
-            paint.strokeWidth = dpF(3.0f)
-            canvas.drawCircle(cx, cy, radius - dpF(12.0f), paint)
+            val ringRadii = floatArrayOf(
+                innerRadius + dpF(4.8f),
+                innerRadius + dpF(9.7f),
+                innerRadius + dpF(14.6f)
+            )
+            for (index in ringRadii.indices) {
+                val pulse = (0.5 + 0.5 * kotlin.math.sin(
+                    time * (2.0 * Math.PI / 1.05) + index * 0.42
+                )).toFloat()
+                paint.color = Color.argb(
+                    (90 + pulse * 165).toInt().coerceIn(0, 255), 35, 155, 255
+                )
+                paint.strokeWidth = dpF(4.0f)
+                canvas.drawCircle(cx, cy, ringRadii[index], paint)
+            }
 
-            // Blue interior and gold frame.
+            // Dark blue base fills the interior.
             paint.style = Paint.Style.FILL
             paint.alpha = 255
-            paint.color = Color.rgb(8, 24, 55)
-            canvas.drawCircle(cx, cy, radius - dpF(15.0f), paint)
-            paint.style = Paint.Style.STROKE
-            paint.strokeWidth = dpF(2.8f)
-            paint.color = Color.rgb(255, 205, 75)
-            canvas.drawCircle(cx, cy, radius - dpF(15.0f), paint)
+            paint.color = Color.rgb(5, 18, 43)
+            canvas.drawCircle(cx, cy, innerRadius, paint)
 
-            // Three separate blue breathing light bars; TextView is drawn above this background.
-            val barAlpha = (100 + pulse * 155).toInt().coerceIn(0, 255)
-            paint.strokeWidth = dpF(3.0f)
+            // Three thick vertical blue light columns fill the circular interior.
+            // Clip them to the inner circle so no light spills over the gold frame.
+            val interiorSave = canvas.save()
+            canvas.clipPath(Path().apply {
+                addCircle(cx, cy, innerRadius - dpF(1.0f), Path.Direction.CW)
+            })
+            paint.style = Paint.Style.STROKE
             paint.strokeCap = Paint.Cap.ROUND
-            paint.color = Color.argb(barAlpha, 55, 180, 255)
-            val halfLength = radius * 0.43f
-            val gap = dpF(5.5f)
-            for (index in -1..1) {
-                val y = cy + index * gap
-                canvas.drawLine(cx - halfLength, y, cx + halfLength, y, paint)
+            paint.strokeWidth = dpF(4.4f)
+            val columnX = floatArrayOf(cx - dpF(5.2f), cx, cx + dpF(5.2f))
+            for (index in columnX.indices) {
+                val pulse = (0.5 + 0.5 * kotlin.math.sin(
+                    time * (2.0 * Math.PI / 0.92) + index * 0.78
+                )).toFloat()
+                paint.color = Color.argb(
+                    (95 + pulse * 160).toInt().coerceIn(0, 255), 45, 165, 255
+                )
+                canvas.drawLine(
+                    columnX[index], cy - innerRadius,
+                    columnX[index], cy + innerRadius, paint
+                )
             }
+            canvas.restoreToCount(interiorSave)
+
+            // Thick gold circular frame separates the interior from the outer blue rings.
+            paint.style = Paint.Style.STROKE
+            paint.strokeCap = Paint.Cap.ROUND
+            paint.strokeWidth = dpF(4.2f)
+            paint.color = Color.rgb(255, 205, 75)
+            canvas.drawCircle(cx, cy, innerRadius, paint)
             paint.strokeCap = Paint.Cap.BUTT
         }
 
