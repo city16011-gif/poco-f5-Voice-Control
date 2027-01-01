@@ -488,6 +488,14 @@ class MainActivity : AppCompatActivity() {
             if (!granted) {
                 Toast.makeText(this, "未允許麥克風權限，語音球暫時無法收音", Toast.LENGTH_LONG).show()
             }
+            requestInitialBluetoothPermissionIfNeeded()
+        }
+
+    private val bluetoothConnectPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (!granted) {
+                Toast.makeText(this, "未允許藍牙裝置權限，語音球會改用手機麥克風", Toast.LENGTH_LONG).show()
+            }
         }
 
     // 手動選取圖片後，直接交給原生 OCR 解析。
@@ -1045,12 +1053,29 @@ class MainActivity : AppCompatActivity() {
 
     private fun requestInitialMicrophonePermissionIfNeeded() {
         val prefs = getSharedPreferences("app_first_launch", MODE_PRIVATE)
-        if (prefs.getBoolean("microphone_permission_prompted", false)) return
+        if (prefs.getBoolean("microphone_permission_prompted", false)) {
+            requestInitialBluetoothPermissionIfNeeded()
+            return
+        }
         prefs.edit().putBoolean("microphone_permission_prompted", true).apply()
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) !=
             android.content.pm.PackageManager.PERMISSION_GRANTED
         ) {
             microphonePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        } else {
+            requestInitialBluetoothPermissionIfNeeded()
+        }
+    }
+
+    private fun requestInitialBluetoothPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        val prefs = getSharedPreferences("app_first_launch", MODE_PRIVATE)
+        if (prefs.getBoolean("bluetooth_connect_permission_prompted", false)) return
+        prefs.edit().putBoolean("bluetooth_connect_permission_prompted", true).apply()
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            bluetoothConnectPermissionLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
         }
     }
 
