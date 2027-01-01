@@ -1309,7 +1309,7 @@ class OverlayService : Service() {
             if (w <= 0f || h <= 0f) return
             val cx = b.exactCenterX()
             val cy = b.exactCenterY()
-            val side = minOf(w, h) * 0.72f
+            val side = minOf(w, h) * 0.55f
             val half = side / 2f
             val time = android.os.SystemClock.uptimeMillis().toDouble() / 1000.0
             val base = RectF(cx - half, cy - half, cx + half, cy + half)
@@ -1327,7 +1327,7 @@ class OverlayService : Service() {
                 val pulse = (0.5 + 0.5 * kotlin.math.sin(
                     time * (2.0 * Math.PI / 1.15) - index * 0.78
                 )).toFloat()
-                val outward = dpF(2.5f + index * 4.5f + pulse * 4.0f)
+                val outward = dpF(2.0f + index * 3.5f + pulse * 3.0f)
                 val rect = RectF(base).apply { inset(-outward, -outward) }
                 paint.color = Color.argb((85 + pulse * 170).toInt(), 255, 205, 75)
                 paint.strokeWidth = dpF(3.2f)
