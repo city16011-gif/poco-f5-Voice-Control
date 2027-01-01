@@ -649,6 +649,21 @@ class OverlayService : Service() {
                 start = anchor + periodIndex * 14L * 24L * 60L * 60L * 1000L
                 end = start + 14L * 24L * 60L * 60L * 1000L
             }
+            question.contains("本月") -> {
+                periodName = "本月"
+                start = Calendar.getInstance(Locale.TAIWAN).apply {
+                    timeInMillis = System.currentTimeMillis()
+                    set(Calendar.DAY_OF_MONTH, 1)
+                    set(Calendar.HOUR_OF_DAY, 0)
+                    set(Calendar.MINUTE, 0)
+                    set(Calendar.SECOND, 0)
+                    set(Calendar.MILLISECOND, 0)
+                }.timeInMillis
+                end = Calendar.getInstance(Locale.TAIWAN).apply {
+                    timeInMillis = start
+                    add(Calendar.MONTH, 1)
+                }.timeInMillis
+            }
             question.contains("本週") || question.contains("本周") -> {
                 periodName = "本週"
                 start = Calendar.getInstance(Locale.TAIWAN).apply {
@@ -686,7 +701,7 @@ class OverlayService : Service() {
         val orderCount = snapshot?.orderCount ?: stats.orderCount
         val totalKm = stats.totalKm
         val perKm = snapshot?.averagePerKm ?: if (totalKm > 0.0) grossFare / totalKm else 0.0
-        val income = snapshot?.totalIncome ?: if (periodName == "上週") {
+        val income = snapshot?.totalIncome ?: if (periodName == "上週" || periodName == "本月") {
             orders.sumOf { it.fare - it.cashCollected }
         } else {
             store.getCumulativeTotalIncome(now)
@@ -1013,7 +1028,7 @@ class OverlayService : Service() {
             speakAiMessage(todayStatsReply(text), continueConversation = true)
             return
         }
-        val statsKeywords = listOf("收入", "賺", "差額", "幾單", "幾筆", "單數", "接單", "公里", "每公里", "時間", "分鐘", "多久", "加成", "獎勵", "小費", "統計", "本週", "本周", "上週", "上周", "雙週", "雙周", "兩週", "兩周")
+        val statsKeywords = listOf("收入", "賺", "差額", "幾單", "幾筆", "單數", "接單", "公里", "每公里", "時間", "分鐘", "多久", "加成", "獎勵", "小費", "統計", "本週", "本周", "本月", "上週", "上周", "雙週", "雙周", "兩週", "兩周")
         if (statsKeywords.any(text::contains)) {
             speakAiMessage(todayStatsReply(text), continueConversation = true)
             return
