@@ -1044,13 +1044,15 @@ class OverlayService : Service() {
         } else ballHeightForCount(displayedCount)
 
         var ballSizeChanged = false
-        bubble?.let { ball ->
-            val lp = ball.layoutParams as? LinearLayout.LayoutParams
-            if (lp != null && (lp.width != ballWidth || lp.height != ballHeight)) {
-                lp.width = ballWidth
-                lp.height = ballHeight
-                ball.layoutParams = lp
-                ballSizeChanged = true
+        if (!voiceBallActive) {
+            bubble?.let { ball ->
+                val lp = ball.layoutParams as? LinearLayout.LayoutParams
+                if (lp != null && (lp.width != ballWidth || lp.height != ballHeight)) {
+                    lp.width = ballWidth
+                    lp.height = ballHeight
+                    ball.layoutParams = lp
+                    ballSizeChanged = true
+                }
             }
         }
         bubbleStack?.visibility = if (hasStack) View.VISIBLE else View.GONE
@@ -1075,7 +1077,7 @@ class OverlayService : Service() {
             bubble?.background = bubbleBlueBackground(hasExtraContent)
         }
         windowParams?.let { params ->
-            if (!expanded && (params.width != ballWidth || ballSizeChanged)) {
+            if (!expanded && !voiceBallActive && (params.width != ballWidth || ballSizeChanged)) {
                 params.width = ballWidth
                 if (attached) runCatching { windowManager.updateViewLayout(root, params) }
             }
