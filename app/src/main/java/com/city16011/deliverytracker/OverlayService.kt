@@ -728,6 +728,45 @@ class OverlayService : Service() {
         }.start()
     }
 
+    private fun completedOrderReply(question: String): String {
+        val prefs = getSharedPreferences("voice_completed_selection", MODE_PRIVATE)
+        val date = prefs.getString("date", null) ?: SimpleDateFormat(
+            "yyyy-MM-dd", Locale.TAIWAN
+        ).format(java.util.Date(System.currentTimeMillis() - 4L * 60L * 60L * 1000L))
+        val dayOrders = store.getCompletedOrdersByDate(date)
+        if (dayOrders.isEmpty()) return "完成頁目前沒有這一天的完成訂單。"
+
+        val ordinal = extractCashOrdinal(question)
+        val selectedId = prefs.getString("order_id", "").orEmpty()
+        val selectedIndex = dayOrders.indexOfFirst { it.orderId == selectedId }
+        val index = when {
+            ordinal != null -> ordinal - 1
+            selectedIndex >= 0 -> selectedIndex
+            else -> 0
+        }
+        val order = dayOrders.getOrNull(index)
+            ?: return "完成頁沒有第${ordinal ?: index + 1}筆訂單。"
+        val completedAt = order.deliveredAtMs.takeIf { it > 0L } ?: order.createdAtMs
+        val dateLabel = SimpleDateFormat("yyyy/MM/dd", Locale.TAIWAN)
+            .format(java.util.Date(completedAt - 4L * 60L * 60L * 1000L))
+        val startText = order.createdAtMs.takeIf { it > 0L }?.let {
+            SimpleDateFormat("HH:mm", Locale.TAIWAN).format(java.util.Date(it))
+        } ?: "未記錄"
+        val endText = order.deliveredAtMs.takeIf { it > 0L }?.let {
+            SimpleDateFormat("HH:mm", Locale.TAIWAN).format(java.util.Date(it))
+        } ?: "未記錄"
+        val diffText = order.lawDiffAmount?.let { formatMoney(it) + "元" } ?: "未留存"
+        val paymentText = if (order.cashCollected > 0.0) {
+            "現金" + formatMoney(order.cashCollected) + "元"
+        } else "信用卡"
+        val label = dateLabel + "#" + (dayOrders.size - index)
+        return if (question.contains("差額") || question.contains("專法")) {
+            "${label}，本單補差額${diffText}。"
+        } else {
+            "${label}，${order.storeName}，資費${formatMoney(order.fare)}元，${paymentText}，接單時間${startText}，完成時間${endText}，距離${String.format(Locale.TAIWAN, "%.1f", order.distanceKm)}公里，補差額${diffText}。"
+        }
+    }
+
     private fun handleVoiceUtterance(rawText: String) {
         val text = rawText.replace(" ", "").replace("　", "")
 
@@ -783,6 +822,12 @@ class OverlayService : Service() {
             val tire = TirePressurePrefs.load(this)
             val sensor = if (tire.sensorBound) "目前以感測器讀值為準。" else "目前尚未接上胎壓感測器，先以手動基準值為準。"
             speakAiMessage("前輪基準" + formatMoney(tire.front) + tire.unit + "，後輪基準" + formatMoney(tire.rear) + tire.unit + "。" + sensor, continueConversation = true)
+            return
+        }
+        val completedQuery = text.contains("這單") || text.contains("完成頁") ||
+            text.contains("完成單") || (text.contains("第") && (text.contains("差額") || text.contains("資料")))
+        if (completedQuery) {
+            speakAiMessage(completedOrderReply(text), continueConversation = true)
             return
         }
         val amount = extractVoiceAmount(text)
