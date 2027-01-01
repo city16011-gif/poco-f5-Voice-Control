@@ -16,7 +16,9 @@ import kotlin.math.roundToInt
 
 data class OcrParseResult(
     val order: DeliveryOrder,
-    val rawText: String
+    val rawText: String,
+    val recoveredBonus: Boolean = false,
+    val recoveredCash: Boolean = false
 )
 
 object ScreenshotOcrParser {
@@ -292,10 +294,40 @@ object ScreenshotOcrParser {
                                 }
                                 enhancedBitmap.recycle()
                                 releaseBitmaps(cropped!!, originalBitmap)
-                                postResult(mainHandler, onComplete) {
-                                    store.upsertOrder(finalOrder)
-                                    onOrderDetected?.invoke(finalOrder)
-                                    OcrParseResult(order = finalOrder, rawText = raw + "\n" + extra)
+
+                                // 第三遍只針對小白單補位：重新讀取保留的原始截圖，
+                                // 擴大下方訂單卡片區域後再辨識；不另建訂單、不寫入手動現金金額。
+                                val needsBonusRecheck = bonusAmount == null
+                                val needsCashRecheck = !hasCash
+                                if (needsBonusRecheck || needsCashRecheck) {
+                                    runTargetedSmallCardRecheck(
+                                        savedFile,
+                                        needsBonusRecheck,
+                                        needsCashRecheck
+                                    ) { recovered ->
+                                        val recoveredBonus = needsBonusRecheck && recovered?.first != null
+                                        val recoveredCash = needsCashRecheck && recovered?.second == true
+                                        val completedOrder = finalOrder.copy(
+                                            bonusAmount = finalOrder.bonusAmount ?: recovered?.first,
+                                            hasCashPayment = finalOrder.hasCashPayment || recovered?.second == true
+                                        )
+                                        postResult(mainHandler, onComplete) {
+                                            store.upsertOrder(completedOrder)
+                                            onOrderDetected?.invoke(completedOrder)
+                                            OcrParseResult(
+                                                order = completedOrder,
+                                                rawText = raw + "\n" + extra,
+                                                recoveredBonus = recoveredBonus,
+                                                recoveredCash = recoveredCash
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    postResult(mainHandler, onComplete) {
+                                        store.upsertOrder(finalOrder)
+                                        onOrderDetected?.invoke(finalOrder)
+                                        OcrParseResult(order = finalOrder, rawText = raw + "\n" + extra)
+                                    }
                                 }
                             }
                         }
@@ -312,6 +344,81 @@ object ScreenshotOcrParser {
                 croppedFile?.let { runCatching { it.delete() } }
                 postResult(mainHandler, onComplete, Result.failure(err))
             }
+    }
+
+    /**
+     * 從保留的原始截圖重新裁剪小白單下方區域，放大後做原始／高對比兩次針對性 OCR。
+     * 回傳 Pair(加成金額, 是否現金付款)；無可信結果時保留 null/false。
+     */
+    private fun runTargetedSmallCardRecheck(
+        originalFile: File,
+        checkBonus: Boolean,
+        checkCash: Boolean,
+        onComplete: (Pair<Double?, Boolean>?) -> Unit
+    ) {
+        val source = BitmapFactory.decodeFile(originalFile.absolutePath)
+        if (source == null || source.width < 32 || source.height < 40) {
+            source?.recycle()
+            onComplete(null)
+            return
+        }
+
+        var crop: Bitmap? = null
+        var enlarged: Bitmap? = null
+        try {
+            val top = (source.height * 0.40f).toInt().coerceIn(0, source.height - 1)
+            val bottom = (source.height * 0.96f).toInt().coerceIn(top + 1, source.height)
+            crop = Bitmap.createBitmap(source, 0, top, source.width, bottom - top)
+            source.recycle()
+
+            val scale = minOf(1.6f, 1800f / maxOf(crop.width, crop.height).toFloat())
+                .coerceAtLeast(1f)
+            enlarged = if (scale > 1f) {
+                Bitmap.createScaledBitmap(
+                    crop,
+                    (crop.width * scale).roundToInt().coerceAtLeast(1),
+                    (crop.height * scale).roundToInt().coerceAtLeast(1),
+                    true
+                )
+            } else crop
+
+            val target = enlarged!!
+            recognizer.process(InputImage.fromBitmap(target, 0))
+                .addOnSuccessListener { rawVision ->
+                    val contrast = createCashContrastBitmap(target)
+                    fun finish(enhancedVision: com.google.mlkit.vision.text.Text?) {
+                        val bonus = if (checkBonus) {
+                            extractBonusAmount(rawVision, enhancedVision, "small_card_third_pass")
+                        } else null
+                        val cash = checkCash && (
+                            isCashPaymentText(rawVision.text.orEmpty()) ||
+                                isCashPaymentText(enhancedVision?.text.orEmpty())
+                            )
+                        contrast?.let { if (!it.isRecycled) it.recycle() }
+                        if (enlarged !== crop && !enlarged!!.isRecycled) enlarged!!.recycle()
+                        crop?.let { if (!it.isRecycled) it.recycle() }
+                        onComplete(bonus to cash)
+                    }
+
+                    if (contrast == null) {
+                        finish(null)
+                    } else {
+                        recognizer.process(InputImage.fromBitmap(contrast, 0))
+                            .addOnSuccessListener { finish(it) }
+                            .addOnFailureListener { finish(null) }
+                    }
+                }
+                .addOnFailureListener {
+                    if (enlarged !== crop && !enlarged!!.isRecycled) enlarged!!.recycle()
+                    crop?.let { bitmap -> if (!bitmap.isRecycled) bitmap.recycle() }
+                    onComplete(null)
+                }
+        } catch (error: Exception) {
+            if (!source.isRecycled) source.recycle()
+            crop?.let { if (!it.isRecycled) it.recycle() }
+            enlarged?.let { if (it !== crop && !it.isRecycled) it.recycle() }
+            onComplete(null)
+        }
     }
 
     private fun postResult(
