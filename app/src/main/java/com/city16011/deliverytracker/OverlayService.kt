@@ -961,13 +961,14 @@ class OverlayService : Service() {
         val orderAction = when {
             text.contains("取消訂單") || text.contains("取消這筆") ||
                 (text.contains("取消") && text.contains("第")) -> PendingOrderAction.CANCEL
-            text.contains("已取餐") || text.contains("標記取餐") || text.contains("取餐狀態") -> PendingOrderAction.MARK_PICKED_UP
-            text.contains("完成訂單") || text.contains("標記完成") || text.contains("送達") ||
+            text.contains("已取餐") || text.contains("標記取餐") || text.contains("取餐狀態") ||
+                (text.contains("取餐") && text.contains("第") && !text.contains("時間") && !text.contains("幾點")) -> PendingOrderAction.MARK_PICKED_UP
+            text.contains("完成訂單") || text.contains("完成這筆") || text.contains("標記完成") || text.contains("送達") ||
                 (text.contains("完成") && text.contains("第")) -> PendingOrderAction.MARK_DELIVERED
             else -> null
         }
         if (text.contains("改狀態") || text.contains("修改狀態")) {
-            speakAiMessage("要改第幾筆？要標記取餐、完成，還是取消？", continueConversation = true)
+            speakAiMessage("請重新說明第幾筆，以及要標記取餐、完成或取消。", continueConversation = true)
             return
         }
         if (orderAction != null) {
