@@ -251,8 +251,9 @@ class OverlayService : Service() {
             includeFontPadding = false
         }
         ball.addView(count, LinearLayout.LayoutParams(-1, -2))
-        ballLightDrawable = BallBlueBreathingDrawable()
-        ball.foreground = ballLightDrawable
+        // Keep the original ball foreground clear so the count remains unobstructed.
+        ball.foreground = null
+        ballLightDrawable = null
         ball.setOnTouchListener(createBallTouchListener())
         container.addView(ball, LinearLayout.LayoutParams(-2, -2).apply {
             gravity = Gravity.CENTER_HORIZONTAL
