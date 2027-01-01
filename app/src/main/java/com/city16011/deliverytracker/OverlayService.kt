@@ -968,7 +968,10 @@ class OverlayService : Service() {
         }
 
         val completedQuery = text.contains("這單") || text.contains("完成頁") ||
-            text.contains("完成單") || (text.contains("第") && (text.contains("差額") || text.contains("資料")))
+            text.contains("完成單") || text.contains("完成訂單") ||
+            text.contains("查這天") || text.contains("查當天") ||
+            text.contains("這天完成") || text.contains("當天完成") ||
+            (text.contains("第") && (text.contains("差額") || text.contains("資料")))
         if (completedQuery) {
             speakAiMessage(completedOrderReply(text), continueConversation = true)
             return
