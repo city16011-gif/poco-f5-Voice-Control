@@ -1188,7 +1188,7 @@ class OverlayService : Service() {
             }
 
             // Three blue breathing rings around the ball's perimeter.
-            paint.strokeWidth = dp(1.5f).toFloat()
+            paint.strokeWidth = dp(1).toFloat() * 1.5f
             paint.color = Color.argb((45 + 150 * pulse).toInt(), 35, 145, 255)
             val inset = dp(5).toFloat()
             for (i in 0..2) {
