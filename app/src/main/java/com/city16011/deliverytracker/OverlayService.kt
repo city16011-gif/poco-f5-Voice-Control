@@ -1316,7 +1316,10 @@ class OverlayService : Service() {
             if (w <= 0f || h <= 0f) return
             val cx = b.exactCenterX()
             val cy = b.exactCenterY()
-            val side = minOf(w, h) * 0.55f
+            // Match the live data bubble's full square footprint instead of drawing a small inset square.
+            val halfW = w / 2f - dpF(2f)
+            val halfH = h / 2f - dpF(2f)
+            val side = minOf(halfW, halfH) * 2f
             val half = side / 2f
             val time = android.os.SystemClock.uptimeMillis().toDouble() / 1000.0
             val base = RectF(cx - half, cy - half, cx + half, cy + half)
