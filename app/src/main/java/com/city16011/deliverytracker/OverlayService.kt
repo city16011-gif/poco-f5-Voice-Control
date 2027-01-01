@@ -43,6 +43,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import java.io.File
 import java.util.Calendar
 import java.text.SimpleDateFormat
@@ -70,6 +71,9 @@ class OverlayService : Service() {
     private var ttsReady = false
     private var pendingAiSpeech: String? = null
     private var aiSpeechActive = false
+    private var lastHealthCheckMs = 0L
+    private var lastOcrRestartAttemptMs = 0L
+    private var ocrFailureAnnounced = false
     private var pendingIdleTap: Runnable? = null
     private val voiceBallTick = object : Runnable {
         override fun run() {
@@ -124,6 +128,7 @@ class OverlayService : Service() {
             updateTimers()
             updateBallValues()
             refreshOverlay()
+            checkAiBackgroundHealth()
             handler.postDelayed(this, 1000L)
         }
     }
@@ -183,6 +188,58 @@ class OverlayService : Service() {
             }
         }
         return START_STICKY
+    }
+
+
+    /**
+     * 背景守護：只監控使用者曾啟用過的 OCR 監聽。
+     * 以 OCR 服務心跳判斷存活，異常時嘗試恢復並透過懸浮球語音提醒。
+     */
+    private fun checkAiBackgroundHealth() {
+        val now = System.currentTimeMillis()
+        if (now - lastHealthCheckMs < 15_000L) return
+        lastHealthCheckMs = now
+
+        val prefs = getSharedPreferences(AI_GUARD_PREFS, MODE_PRIVATE)
+        if (!prefs.getBoolean(KEY_OCR_MONITOR_ENABLED, false)) return
+
+        val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            android.Manifest.permission.READ_MEDIA_IMAGES
+        } else {
+            android.Manifest.permission.READ_EXTERNAL_STORAGE
+        }
+        if (checkSelfPermission(permission) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            if (!ocrFailureAnnounced || now - lastOcrRestartAttemptMs > 10 * 60_000L) {
+                speakAiMessage("相簿照片權限已失效，截圖監聽無法運作，請重新授權")
+                ocrFailureAnnounced = true
+                lastOcrRestartAttemptMs = now
+            }
+            return
+        }
+
+        val heartbeatMs = prefs.getLong(KEY_OCR_HEARTBEAT_MS, 0L)
+        val isHealthy = heartbeatMs > 0L && now - heartbeatMs < 45_000L
+        if (isHealthy) {
+            if (ocrFailureAnnounced) {
+                speakAiMessage("截圖監聽已恢復")
+                ocrFailureAnnounced = false
+            }
+            return
+        }
+
+        if (now - lastOcrRestartAttemptMs >= 30_000L) {
+            lastOcrRestartAttemptMs = now
+            runCatching {
+                ContextCompat.startForegroundService(
+                    this,
+                    Intent(this, AutoScreenshotOcrService::class.java)
+                )
+            }
+        }
+        if (!ocrFailureAnnounced) {
+            speakAiMessage("截圖監聽中斷，小AI正在嘗試恢復")
+            ocrFailureAnnounced = true
+        }
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -1737,6 +1794,9 @@ class OverlayService : Service() {
         const val ACTION_OCR_PREVIEW = "com.city16011.deliverytracker.action.OCR_PREVIEW"
         const val ACTION_AI_SPEAK = "com.city16011.deliverytracker.action.AI_SPEAK"
         const val EXTRA_AI_SPEAK_TEXT = "ai_speak_text"
+        private const val AI_GUARD_PREFS = "ai_background_guard"
+        private const val KEY_OCR_MONITOR_ENABLED = "ocr_monitor_enabled"
+        private const val KEY_OCR_HEARTBEAT_MS = "ocr_monitor_heartbeat_ms"
         const val EXTRA_OCR_PREVIEW_STACKED = "ocr_preview_stacked"
         const val ACTION_STOP = "com.city16011.deliverytracker.action.STOP_OVERLAY"
         const val ACTION_HIDE = "com.city16011.deliverytracker.action.HIDE_OVERLAY"
