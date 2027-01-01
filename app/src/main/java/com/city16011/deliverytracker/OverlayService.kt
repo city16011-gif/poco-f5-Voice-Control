@@ -911,9 +911,15 @@ class OverlayService : Service() {
                 }
                 val utterance = wakeCandidate ?: normalized.firstOrNull(String::isNotBlank).orEmpty()
                 val wakeWord = wakeWords.firstOrNull { utterance.startsWith(it) }
-                val commandAfterWake = if (wakeWord != null) utterance.removePrefix(wakeWord).trim() else utterance
+                val commandAfterWake = if (wakeWord != null) {
+                    utterance.removePrefix(wakeWord)
+                        .replace(Regex("^(啊|喔|哦|欸|诶)+"), "")
+                        .trim()
+                } else utterance
+                // Treat a wake phrase with a trailing casual particle as wake-only.
+                val wakeOnly = wakeWord != null && commandAfterWake.isBlank()
                 voiceRouteAwaitingTts = true
-                if (wakeWord != null && commandAfterWake.isBlank()) {
+                if (wakeOnly) {
                     speakAiMessage("我在。", continueConversation = true)
                 } else {
                     handleVoiceUtterance(commandAfterWake)
