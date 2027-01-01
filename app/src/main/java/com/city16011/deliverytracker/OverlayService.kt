@@ -478,25 +478,26 @@ class OverlayService : Service() {
         if (pending != null) {
             handler.removeCallbacks(pending)
             pendingIdleTap = null
-            if (voiceCaptureActive) {
+            // 已進入語音動畫、收音或助手播報時，第二次雙擊一律視為「關閉」。
+            // 圓形球與方形框共用 voiceBallActive，因此兩種外觀都能確實停止。
+            if (voiceBallActive || voiceCaptureActive || voiceRouteAwaitingTts || aiSpeechActive) {
+                handler.removeCallbacks(voiceCaptureTimeout)
+                pendingAiSpeech = null
                 stopVoiceCapture()
+                textToSpeech?.stop()
+                voiceRouteAwaitingTts = false
                 stopVoiceBall()
                 updateBallValues()
-            } else {
-                if (voiceRouteAwaitingTts) {
-                    textToSpeech?.stop()
-                    voiceRouteAwaitingTts = false
-                    releaseVoiceAudioRoute()
-                    stopAiSpeakingAnimation()
-                }
-                // 雙擊一律啟動短時收音，不因目前球上是否有訂單資料而漏掉呼叫。
-                if (isIdleZeroBall()) {
-                    startVoiceBall()
-                } else if (hasBallData()) {
-                    startSquareVoiceFrame()
-                }
-                startVoiceCapture()
+                return
             }
+
+            // 閒置時雙擊才啟動短時收音，不因目前球上是否有訂單資料而漏掉呼叫。
+            if (isIdleZeroBall()) {
+                startVoiceBall()
+            } else if (hasBallData()) {
+                startSquareVoiceFrame()
+            }
+            startVoiceCapture()
             return
         }
         val singleTap = Runnable {
