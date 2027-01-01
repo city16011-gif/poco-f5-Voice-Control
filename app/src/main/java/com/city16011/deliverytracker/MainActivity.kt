@@ -627,6 +627,9 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         store = OrderStore(applicationContext)
+        intent.getIntExtra(OverlayService.EXTRA_VOICE_TARGET_TAB, -1)
+            .takeIf { it in 0..3 }
+            ?.let { currentTab = it }
         AutoBackupScheduler.ensureMonthlyScreenshotCleanupScheduled(applicationContext)
         knownActiveOrderIds.addAll(store.getActiveOrders().map { it.orderId })
         loadCardDisplayOverrides()
@@ -654,6 +657,9 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        intent.getIntExtra(OverlayService.EXTRA_VOICE_TARGET_TAB, -1)
+            .takeIf { it in 0..3 }
+            ?.let { currentTab = it }
         handleBackupIntent(intent)
         if (intent.action == BackupManager.ACTION_OPEN_BACKUP_SETTINGS) {
             currentTab = 3
