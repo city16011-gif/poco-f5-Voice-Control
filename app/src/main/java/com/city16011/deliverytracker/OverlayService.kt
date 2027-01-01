@@ -846,30 +846,6 @@ class OverlayService : Service() {
     private fun handleVoiceUtterance(rawText: String) {
         val text = rawText.replace(" ", "").replace("　", "")
 
-        if (pendingBackupDestination) {
-            when {
-                text.contains("取消") -> {
-                    pendingBackupDestination = false
-                    speakAiMessage("已取消備份。", continueConversation = true)
-                }
-                text.contains("雲端") -> {
-                    pendingBackupDestination = false
-                    runVoiceBackup(uploadToCloud = true)
-                }
-                text.contains("本機") || text.contains("手機") -> {
-                    pendingBackupDestination = false
-                    runVoiceBackup(uploadToCloud = false)
-                }
-                else -> speakAiMessage("請說雲端或本機，也可以說取消。", continueConversation = true)
-            }
-            return
-        }
-
-        if (text.contains("備份") && !text.contains("還原")) {
-            pendingBackupDestination = true
-            speakAiMessage("要備份到雲端還是本機？", continueConversation = true)
-            return
-        }
         val pending = pendingCashWrite
         val pendingOrder = pendingOrderWrite
         if (pending != null || pendingOrder != null) {
@@ -937,6 +913,30 @@ class OverlayService : Service() {
             speakAiMessage("操作尚未執行，請說確認或取消。", continueConversation = true)
             return
         }
+        if (pendingBackupDestination) {
+            when {
+                text.contains("取消") -> {
+                    pendingBackupDestination = false
+                    speakAiMessage("已取消備份。", continueConversation = true)
+                }
+                text.contains("雲端") -> {
+                    pendingBackupDestination = false
+                    runVoiceBackup(uploadToCloud = true)
+                }
+                text.contains("本機") || text.contains("手機") -> {
+                    pendingBackupDestination = false
+                    runVoiceBackup(uploadToCloud = false)
+                }
+                else -> speakAiMessage("請說雲端或本機，也可以說取消。", continueConversation = true)
+            }
+            return
+        }
+
+        if (text.contains("備份") && !text.contains("還原")) {
+            pendingBackupDestination = true
+            speakAiMessage("要備份到雲端還是本機？", continueConversation = true)
+            return
+        }
         if (text.contains("胎壓")) {
             val tire = TirePressurePrefs.load(this)
             val sensor = if (tire.sensorBound) "目前以感測器讀值為準。" else "目前尚未接上胎壓感測器，先以手動基準值為準。"
@@ -959,10 +959,16 @@ class OverlayService : Service() {
             return
         }
         val orderAction = when {
-            text.contains("取消訂單") || text.contains("取消這筆") -> PendingOrderAction.CANCEL
+            text.contains("取消訂單") || text.contains("取消這筆") ||
+                (text.contains("取消") && text.contains("第")) -> PendingOrderAction.CANCEL
             text.contains("已取餐") || text.contains("標記取餐") || text.contains("取餐狀態") -> PendingOrderAction.MARK_PICKED_UP
-            text.contains("完成訂單") || text.contains("標記完成") || text.contains("送達") -> PendingOrderAction.MARK_DELIVERED
+            text.contains("完成訂單") || text.contains("標記完成") || text.contains("送達") ||
+                (text.contains("完成") && text.contains("第")) -> PendingOrderAction.MARK_DELIVERED
             else -> null
+        }
+        if (text.contains("改狀態") || text.contains("修改狀態")) {
+            speakAiMessage("要改第幾筆？要標記取餐、完成，還是取消？", continueConversation = true)
+            return
         }
         if (orderAction != null) {
             val activeOrders = store.getActiveOrders()
@@ -995,7 +1001,7 @@ class OverlayService : Service() {
             val prompt = when (orderAction) {
                 PendingOrderAction.MARK_PICKED_UP -> "要將第" + (index + 1) + "筆標記為已取餐，確認嗎？"
                 PendingOrderAction.MARK_DELIVERED -> "要將第" + (index + 1) + "筆完成並結算，確認嗎？"
-                PendingOrderAction.CANCEL -> "要取消第" + (index + 1) + "筆訂單，確認嗎？"
+                PendingOrderAction.CANCEL -> "要取消第" + (index + 1) + "筆訂單並移除該單截圖，確認嗎？"
             }
             speakAiMessage(prompt + "請說確認或取消。", continueConversation = true)
             return
