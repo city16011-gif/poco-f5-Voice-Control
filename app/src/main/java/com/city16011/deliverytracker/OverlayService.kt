@@ -61,25 +61,10 @@ class OverlayService : Service() {
     private var bubbleDiffBadge: TextView? = null
     private var idleBlueSweepDrawable: IdlePurpleRedSweepDrawable? = null
     private var idleBlueSweepActive = false
-    private var ballLightDrawable: BallBlueBreathingDrawable? = null
-    private var marqueeHidden = false
-    private var pendingBallTap = false
-    private val ballTapWindowMs = 300L
-    private val restoreMarquee = Runnable {
-        if (marqueeHidden) {
-            marqueeHidden = false
-            updateBallValues()
-        }
-    }
-    private val singleBallTap = Runnable {
-        pendingBallTap = false
-        setExpanded(!expanded)
-    }
     private val idleBlueSweepTick = object : Runnable {
         override fun run() {
             if (!idleBlueSweepActive) return
             idleBlueSweepDrawable?.invalidateSelf()
-            ballLightDrawable?.invalidateSelf()
             handler.postDelayed(this, 16L)
         }
     }
@@ -251,9 +236,6 @@ class OverlayService : Service() {
             includeFontPadding = false
         }
         ball.addView(count, LinearLayout.LayoutParams(-1, -2))
-        // Keep the original ball foreground clear so the count remains unobstructed.
-        ball.foreground = null
-        ballLightDrawable = null
         ball.setOnTouchListener(createBallTouchListener())
         container.addView(ball, LinearLayout.LayoutParams(-2, -2).apply {
             gravity = Gravity.CENTER_HORIZONTAL
@@ -369,19 +351,7 @@ class OverlayService : Service() {
                 true
             }
             MotionEvent.ACTION_UP -> {
-                if (!ballMoved) {
-                    if (pendingBallTap) {
-                        handler.removeCallbacks(singleBallTap)
-                        pendingBallTap = false
-                        toggleMarquee()
-                    } else {
-                        pendingBallTap = true
-                        handler.postDelayed(singleBallTap, ballTapWindowMs)
-                    }
-                } else {
-                    handler.removeCallbacks(singleBallTap)
-                    pendingBallTap = false
-                }
+                if (!ballMoved) setExpanded(!expanded)
                 true
             }
             MotionEvent.ACTION_CANCEL -> true
@@ -1101,32 +1071,8 @@ class OverlayService : Service() {
             setStroke(dp(1), Color.rgb(255, 225, 125))
         }
 
-    private fun toggleMarquee() {
-        if (marqueeHidden) {
-            handler.removeCallbacks(restoreMarquee)
-            marqueeHidden = false
-            updateBallValues()
-        } else {
-            marqueeHidden = true
-            handler.removeCallbacks(restoreMarquee)
-            handler.postDelayed(restoreMarquee, 10_000L)
-            updateBallValues()
-        }
-    }
-
     private fun updateIdleBlueSweep(idle: Boolean, hasExtraContent: Boolean) {
         val ball = bubble ?: return
-        if (marqueeHidden) {
-            // Keep the original marquee drawable and its animation state intact.
-            // Its draw is temporarily suppressed; the original sweep resumes on restore.
-            idleBlueSweepDrawable?.invalidateSelf()
-            if (!idleBlueSweepActive) {
-                idleBlueSweepActive = true
-                handler.removeCallbacks(idleBlueSweepTick)
-                handler.post(idleBlueSweepTick)
-            }
-            return
-        }
         if (idle) {
             if (idleBlueSweepDrawable == null) {
                 idleBlueSweepDrawable = IdlePurpleRedSweepDrawable()
@@ -1138,13 +1084,9 @@ class OverlayService : Service() {
                 handler.post(idleBlueSweepTick)
             }
         } else {
+            stopIdleBlueSweep()
             idleBlueSweepDrawable = null
             ball.background = bubbleBlueBackground(hasExtraContent)
-            if (!idleBlueSweepActive) {
-                idleBlueSweepActive = true
-                handler.removeCallbacks(idleBlueSweepTick)
-                handler.post(idleBlueSweepTick)
-            }
         }
     }
 
@@ -1154,66 +1096,11 @@ class OverlayService : Service() {
         idleBlueSweepDrawable = null
     }
 
-    private inner class BallBlueBreathingDrawable : android.graphics.drawable.Drawable() {
-        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val cycleMs = 1800L
-
-        override fun draw(canvas: Canvas) {
-            val b = bounds
-            val w = b.width().toFloat()
-            val h = b.height().toFloat()
-            if (w <= 0f || h <= 0f) return
-            val t = (android.os.SystemClock.uptimeMillis() % cycleMs).toFloat() / cycleMs
-            val pulse = (0.5f + 0.5f * kotlin.math.sin(t * 2f * Math.PI.toFloat()))
-            val save = canvas.save()
-            canvas.translate(b.left.toFloat(), b.top.toFloat())
-
-            // Gold perimeter ring.
-            paint.style = Paint.Style.STROKE
-            paint.strokeWidth = dp(2).toFloat()
-            paint.color = Color.rgb(255, 200, 65)
-            canvas.drawRoundRect(
-                dp(2).toFloat(), dp(2).toFloat(), w - dp(2), h - dp(2),
-                dp(999).toFloat(), dp(999).toFloat(), paint
-            )
-
-            // Three bold blue breathing strokes inside the ball.
-            paint.strokeWidth = dp(3).toFloat()
-            paint.strokeCap = Paint.Cap.ROUND
-            paint.color = Color.argb((105 + 145 * pulse).toInt(), 35, 145, 255)
-            val cx = w / 2f
-            val cy = h / 2f
-            val lineHalf = w * 0.19f
-            for (i in -1..1) {
-                val y = cy + i * dp(7)
-                canvas.drawLine(cx - lineHalf, y, cx + lineHalf, y, paint)
-            }
-
-            // Three blue breathing rings around the ball's perimeter.
-            paint.strokeWidth = dp(1).toFloat() * 1.5f
-            paint.color = Color.argb((45 + 150 * pulse).toInt(), 35, 145, 255)
-            val inset = dp(5).toFloat()
-            for (i in 0..2) {
-                val pad = inset + i * dp(3)
-                val rect = RectF(pad, pad, w - pad, h - pad)
-                if (rect.width() > 0f && rect.height() > 0f) {
-                    canvas.drawRoundRect(rect, dp(999).toFloat(), dp(999).toFloat(), paint)
-                }
-            }
-            canvas.restoreToCount(save)
-        }
-
-        override fun setAlpha(alpha: Int) { paint.alpha = alpha }
-        override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) { paint.colorFilter = colorFilter }
-        override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
-    }
-
     private inner class IdlePurpleRedSweepDrawable : android.graphics.drawable.Drawable() {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         private val cycleMs = 680L
 
         override fun draw(canvas: Canvas) {
-            if (marqueeHidden) return
             val bounds = bounds
             val width = bounds.width().toFloat()
             val height = bounds.height().toFloat()
@@ -1424,11 +1311,6 @@ class OverlayService : Service() {
         formatClock(((nowMs - startMs) / 1000L).coerceAtLeast(0L))
 
     private fun detachSafely() {
-        handler.removeCallbacks(singleBallTap)
-        handler.removeCallbacks(restoreMarquee)
-        pendingBallTap = false
-        marqueeHidden = false
-        ballLightDrawable = null
         stopIdleBlueSweep()
         dismissImagePopup()
         val target = root ?: return
