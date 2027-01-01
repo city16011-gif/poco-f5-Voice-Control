@@ -1264,27 +1264,27 @@ class OverlayService : Service() {
             // Broad, voice-assistant-style columns: spread across and fill the ball interior.
             val columnX = floatArrayOf(cx - dpF(15.5f), cx, cx + dpF(15.5f))
             for (index in columnX.indices) {
-                val pulse = (0.5 + 0.5 * kotlin.math.sin(
-                    time * (2.0 * Math.PI / 0.92) + index * 0.78
-                )).toFloat()
-                // Soft blue glow under each wide column.
+                // Independent, layered movement makes the columns feel like a live speech waveform.
+                val phase = time * 7.2 + index * 1.65
+                val wave = (
+                    0.50 +
+                        0.27 * kotlin.math.sin(phase) +
+                        0.15 * kotlin.math.sin(phase * 1.73 + index * 0.9) +
+                        0.08 * kotlin.math.sin(phase * 2.31 - index * 0.6)
+                    ).toFloat().coerceIn(0.08f, 1f)
+                val halfHeight = innerRadius * (0.24f + wave * 0.70f)
+                val top = cy - halfHeight
+                val bottom = cy + halfHeight
                 paint.color = Color.argb(
-                    (35 + pulse * 55).toInt().coerceIn(0, 255), 25, 135, 255
+                    (35 + wave * 55).toInt().coerceIn(0, 255), 25, 135, 255
                 )
                 paint.strokeWidth = dpF(19.0f)
-                canvas.drawLine(
-                    columnX[index], cy - innerRadius,
-                    columnX[index], cy + innerRadius, paint
-                )
-                // Bright, thick core remains clearly visible while breathing.
+                canvas.drawLine(columnX[index], top, columnX[index], bottom, paint)
                 paint.color = Color.argb(
-                    (125 + pulse * 130).toInt().coerceIn(0, 255), 45, 175, 255
+                    (125 + wave * 130).toInt().coerceIn(0, 255), 45, 175, 255
                 )
                 paint.strokeWidth = dpF(12.5f)
-                canvas.drawLine(
-                    columnX[index], cy - innerRadius,
-                    columnX[index], cy + innerRadius, paint
-                )
+                canvas.drawLine(columnX[index], top, columnX[index], bottom, paint)
             }
             canvas.restoreToCount(interiorSave)
 
@@ -1351,15 +1351,23 @@ class OverlayService : Service() {
             paint.strokeCap = Paint.Cap.ROUND
             val xs = floatArrayOf(cx - side * 0.23f, cx, cx + side * 0.23f)
             for (i in xs.indices) {
-                val pulse = (0.5 + 0.5 * kotlin.math.sin(
-                    time * (2.0 * Math.PI / 0.92) + i * 0.78
-                )).toFloat()
-                paint.color = Color.argb((35 + pulse * 55).toInt(), 25, 135, 255)
+                // Each column changes height independently, like a speaking waveform.
+                val phase = time * 7.2 + i * 1.65
+                val wave = (
+                    0.50 +
+                        0.27 * kotlin.math.sin(phase) +
+                        0.15 * kotlin.math.sin(phase * 1.73 + i * 0.9) +
+                        0.08 * kotlin.math.sin(phase * 2.31 - i * 0.6)
+                    ).toFloat().coerceIn(0.08f, 1f)
+                val halfHeight = side * 0.5f * (0.24f + wave * 0.70f)
+                val top = cy - halfHeight
+                val bottom = cy + halfHeight
+                paint.color = Color.argb((35 + wave * 55).toInt(), 25, 135, 255)
                 paint.strokeWidth = dpF(17f)
-                canvas.drawLine(xs[i], base.top, xs[i], base.bottom, paint)
-                paint.color = Color.argb((125 + pulse * 130).toInt(), 45, 175, 255)
+                canvas.drawLine(xs[i], top, xs[i], bottom, paint)
+                paint.color = Color.argb((125 + wave * 130).toInt(), 45, 175, 255)
                 paint.strokeWidth = dpF(10.5f)
-                canvas.drawLine(xs[i], base.top, xs[i], base.bottom, paint)
+                canvas.drawLine(xs[i], top, xs[i], bottom, paint)
             }
             canvas.restoreToCount(save)
 
