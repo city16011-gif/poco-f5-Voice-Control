@@ -1091,7 +1091,7 @@ class OverlayService : Service() {
             hasDiffOnly -> Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
             else -> Gravity.CENTER
         }
-        if (displayedCount > 0) {
+        if (displayedCount > 0 && !voiceBallActive) {
             bubble?.background = bubbleBlueBackground(hasExtraContent)
         }
         windowParams?.let { params ->
