@@ -1236,15 +1236,26 @@ class OverlayService : Service() {
             })
             paint.style = Paint.Style.STROKE
             paint.strokeCap = Paint.Cap.ROUND
-            paint.strokeWidth = dpF(4.4f)
-            val columnX = floatArrayOf(cx - dpF(5.2f), cx, cx + dpF(5.2f))
+            // Broad, voice-assistant-style columns: spread across and fill the ball interior.
+            val columnX = floatArrayOf(cx - dpF(15.5f), cx, cx + dpF(15.5f))
             for (index in columnX.indices) {
                 val pulse = (0.5 + 0.5 * kotlin.math.sin(
                     time * (2.0 * Math.PI / 0.92) + index * 0.78
                 )).toFloat()
+                // Soft blue glow under each wide column.
                 paint.color = Color.argb(
-                    (95 + pulse * 160).toInt().coerceIn(0, 255), 45, 165, 255
+                    (35 + pulse * 55).toInt().coerceIn(0, 255), 25, 135, 255
                 )
+                paint.strokeWidth = dpF(19.0f)
+                canvas.drawLine(
+                    columnX[index], cy - innerRadius,
+                    columnX[index], cy + innerRadius, paint
+                )
+                // Bright, thick core remains clearly visible while breathing.
+                paint.color = Color.argb(
+                    (125 + pulse * 130).toInt().coerceIn(0, 255), 45, 175, 255
+                )
+                paint.strokeWidth = dpF(12.5f)
                 canvas.drawLine(
                     columnX[index], cy - innerRadius,
                     columnX[index], cy + innerRadius, paint
