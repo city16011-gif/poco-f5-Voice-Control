@@ -8,6 +8,8 @@ import android.app.Service
 import android.speech.SpeechRecognizer
 import android.speech.RecognizerIntent
 import android.speech.RecognitionListener
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.content.Intent
@@ -74,6 +76,10 @@ class OverlayService : Service() {
     private var ttsReady = false
     private var speechRecognizer: SpeechRecognizer? = null
     private var voiceCaptureActive = false
+    private var voiceAudioManager: AudioManager? = null
+    private var previousAudioMode: Int? = null
+    private var previousCommunicationDevice: AudioDeviceInfo? = null
+    private var bluetoothScoStarted = false
     private val voiceCaptureTimeout = Runnable {
         stopVoiceCapture()
     }
@@ -475,17 +481,14 @@ class OverlayService : Service() {
                 stopVoiceCapture()
                 stopVoiceBall()
                 updateBallValues()
-            } else if (voiceBallActive) {
-                stopVoiceBall()
-                updateBallValues()
-            } else if (isIdleZeroBall()) {
-                startVoiceBall()
-                startVoiceCapture()
-            } else if (hasBallData()) {
-                startSquareVoiceFrame()
-                startVoiceCapture()
             } else {
-                setExpanded(!expanded)
+                // 雙擊一律啟動短時收音，不因目前球上是否有訂單資料而漏掉呼叫。
+                if (isIdleZeroBall()) {
+                    startVoiceBall()
+                } else if (hasBallData()) {
+                    startSquareVoiceFrame()
+                }
+                startVoiceCapture()
             }
             return
         }
@@ -529,6 +532,7 @@ class OverlayService : Service() {
 
         speechRecognizer = recognizer
         voiceCaptureActive = true
+        prepareVoiceAudioRoute()
         recognizer.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: android.os.Bundle?) = Unit
             override fun onBeginningOfSpeech() = Unit
@@ -565,12 +569,73 @@ class OverlayService : Service() {
         }
         handler.removeCallbacks(voiceCaptureTimeout)
         handler.postDelayed(voiceCaptureTimeout, VOICE_BALL_DURATION_MS)
+        // 藍牙 SCO 建立需要一點時間；等路由設定後再開始辨識。
+        handler.postDelayed({
+            if (!voiceCaptureActive || speechRecognizer !== recognizer) return@postDelayed
+            runCatching {
+                recognizer.startListening(request)
+            }.onFailure {
+                stopVoiceCapture()
+                speakAiMessage("助手沒有聽清楚，請再叫我一次。")
+            }
+        }, if (bluetoothScoStarted) 900L else 250L)
+    }
+
+    /**
+     * 優先把通話型藍牙耳機／安全帽麥克風設為通訊音訊路由。
+     * 若沒有可用藍牙通訊裝置，保留系統預設手機麥克風路由。
+     */
+    private fun prepareVoiceAudioRoute() {
+        val audio = getSystemService(AUDIO_SERVICE) as? AudioManager ?: return
+        voiceAudioManager = audio
+        previousAudioMode = audio.mode
         runCatching {
-            recognizer.startListening(request)
-        }.onFailure {
-            stopVoiceCapture()
-            speakAiMessage("助手沒有聽清楚，請再叫我一次。")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                previousCommunicationDevice = audio.communicationDevice
+                val bluetoothDevice = audio.availableCommunicationDevices.firstOrNull {
+                    it.type == AudioDeviceInfo.TYPE_BLE_HEADSET ||
+                        it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO
+                }
+                if (bluetoothDevice != null) {
+                    bluetoothScoStarted = audio.setCommunicationDevice(bluetoothDevice)
+                    if (bluetoothScoStarted) audio.mode = AudioManager.MODE_IN_COMMUNICATION
+                }
+            } else {
+                val bluetoothOutput = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any {
+                    it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO
+                }
+                if (bluetoothOutput && audio.isBluetoothScoAvailableOffCall) {
+                    audio.mode = AudioManager.MODE_IN_COMMUNICATION
+                    audio.startBluetoothSco()
+                    audio.isBluetoothScoOn = true
+                    bluetoothScoStarted = true
+                }
+            }
         }
+    }
+
+    private fun releaseVoiceAudioRoute() {
+        val audio = voiceAudioManager
+        voiceAudioManager = null
+        if (audio == null) {
+            bluetoothScoStarted = false
+            previousAudioMode = null
+            previousCommunicationDevice = null
+            return
+        }
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                audio.clearCommunicationDevice()
+                previousCommunicationDevice?.let { audio.setCommunicationDevice(it) }
+            } else if (bluetoothScoStarted) {
+                audio.isBluetoothScoOn = false
+                audio.stopBluetoothSco()
+            }
+            previousAudioMode?.let { audio.mode = it }
+        }
+        bluetoothScoStarted = false
+        previousAudioMode = null
+        previousCommunicationDevice = null
     }
 
     private fun stopVoiceCapture() {
@@ -582,6 +647,7 @@ class OverlayService : Service() {
             runCatching { recognizer.cancel() }
             runCatching { recognizer.destroy() }
         }
+        releaseVoiceAudioRoute()
     }
 
     private fun hasBallData(): Boolean {
