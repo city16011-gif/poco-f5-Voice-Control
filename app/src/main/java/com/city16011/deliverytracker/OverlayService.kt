@@ -1116,8 +1116,9 @@ class OverlayService : Service() {
     private fun updateIdleBlueSweep(idle: Boolean, hasExtraContent: Boolean) {
         val ball = bubble ?: return
         if (marqueeHidden) {
-            idleBlueSweepDrawable = null
-            ball.background = bubbleBlueBackground(hasExtraContent)
+            // Keep the original marquee drawable and its animation state intact.
+            // Its draw is temporarily suppressed; the original sweep resumes on restore.
+            idleBlueSweepDrawable?.invalidateSelf()
             if (!idleBlueSweepActive) {
                 idleBlueSweepActive = true
                 handler.removeCallbacks(idleBlueSweepTick)
@@ -1211,6 +1212,7 @@ class OverlayService : Service() {
         private val cycleMs = 680L
 
         override fun draw(canvas: Canvas) {
+            if (marqueeHidden) return
             val bounds = bounds
             val width = bounds.width().toFloat()
             val height = bounds.height().toFloat()
