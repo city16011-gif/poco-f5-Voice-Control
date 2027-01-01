@@ -796,7 +796,7 @@ class OverlayService : Service() {
     }
 
     private fun parseCompletedDate(question: String): String? {
-        val match = Regex("""(?:(\\d{4})[年/-])?(\\d{1,2})[月/-](\\d{1,2})(?:日|號|号)?""").find(question) ?: return null
+        val match = Regex("""(?:(\d{4})[年/-])?(\d{1,2})[月/-](\d{1,2})(?:日|號|号)?""").find(question) ?: return null
         val yearText = match.groupValues[1]
         val month = match.groupValues[2].toIntOrNull() ?: return null
         val day = match.groupValues[3].toIntOrNull() ?: return null
