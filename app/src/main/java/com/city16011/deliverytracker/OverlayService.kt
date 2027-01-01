@@ -99,6 +99,7 @@ class OverlayService : Service() {
     private var pendingIdleTap: Runnable? = null
     private data class PendingCashWrite(val orderId: String, val amount: Double, val ordinal: Int, val createdAtMs: Long)
     private var pendingCashWrite: PendingCashWrite? = null
+    private var pendingBackupDestination = false
     private val pendingCashTimeout = Runnable {
         if (pendingCashWrite != null) {
             pendingCashWrite = null
@@ -702,8 +703,58 @@ class OverlayService : Service() {
         }
     }
 
+    private fun runVoiceBackup(uploadToCloud: Boolean) {
+        speakAiMessage(if (uploadToCloud) "開始建立完整備份並上傳雲端。" else "開始建立本機完整備份。", continueConversation = false)
+        Thread {
+            val result = runCatching {
+                val zip = BackupManager(applicationContext).exportAllBackup(store).getOrThrow()
+                if (uploadToCloud) {
+                    val folderUri = CloudArchiveManager.getSavedFolderUri(applicationContext)
+                        ?: throw IllegalStateException("尚未設定 Google Drive 備份資料夾；本機備份已保留")
+                    val remoteName = CloudArchiveManager.uploadManualBackup(
+                        applicationContext, folderUri, zip
+                    ).getOrThrow()
+                    "雲端備份完成，檔名 $remoteName。本機備份也已保留。"
+                } else {
+                    "本機備份完成，已存入原本設定的備份資料夾。"
+                }
+            }
+            handler.post {
+                val message = result.getOrElse { error ->
+                    "備份失敗：" + (error.message ?: "發生未知錯誤")
+                }
+                speakAiMessage(message, continueConversation = voiceConversationActive)
+            }
+        }.start()
+    }
+
     private fun handleVoiceUtterance(rawText: String) {
         val text = rawText.replace(" ", "").replace("　", "")
+
+        if (pendingBackupDestination) {
+            when {
+                text.contains("取消") -> {
+                    pendingBackupDestination = false
+                    speakAiMessage("已取消備份。", continueConversation = true)
+                }
+                text.contains("雲端") -> {
+                    pendingBackupDestination = false
+                    runVoiceBackup(uploadToCloud = true)
+                }
+                text.contains("本機") || text.contains("手機") -> {
+                    pendingBackupDestination = false
+                    runVoiceBackup(uploadToCloud = false)
+                }
+                else -> speakAiMessage("請說雲端或本機，也可以說取消。", continueConversation = true)
+            }
+            return
+        }
+
+        if (text.contains("備份") && !text.contains("還原")) {
+            pendingBackupDestination = true
+            speakAiMessage("要備份到雲端還是本機？", continueConversation = true)
+            return
+        }
         val pending = pendingCashWrite
         if (pending != null) {
             if (text.contains("取消")) {
