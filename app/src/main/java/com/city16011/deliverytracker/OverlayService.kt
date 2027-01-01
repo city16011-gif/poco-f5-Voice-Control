@@ -86,7 +86,10 @@ class OverlayService : Service() {
     private var bluetoothScoStarted = false
     private var voiceRouteAwaitingTts = false
     private val voiceCaptureTimeout = Runnable {
+        // 10 秒收音逾時必須一併清掉視覺狀態，否則下一次雙擊會被誤判成「關閉」。
         stopVoiceCapture()
+        stopVoiceBall()
+        updateBallValues()
     }
     private var pendingAiSpeech: String? = null
     private var aiSpeechActive = false
@@ -597,8 +600,11 @@ class OverlayService : Service() {
         fun handleAssistantKeyword() {
             if (keywordHandled || !voiceCaptureActive || speechRecognizer !== recognizer) return
             keywordHandled = true
+            // 關鍵字命中後立即結束本次收音動畫與辨識器；藍牙路由暫留給 TTS 回話。
             stopSpeechRecognizerOnly()
+            stopVoiceBall()
             voiceRouteAwaitingTts = bluetoothScoStarted
+            Log.i("VoiceCapture", "Assistant keyword matched; recognizer released, preparing one reply")
             speakAiMessage("在！我在，有什麼事？")
             if (!voiceRouteAwaitingTts) releaseVoiceAudioRoute()
         }
