@@ -79,18 +79,16 @@ class OverlayService : Service() {
     private var ttsReady = false
     private var speechRecognizer: SpeechRecognizer? = null
     private var voiceCaptureActive = false
+    private var voiceConversationActive = false
+    private var voiceSpeechDetected = false
+    private var voiceIdleDeadlineMs = 0L
+    private val voiceIdleTimeout = Runnable { if (voiceConversationActive && !voiceSpeechDetected) endVoiceConversation() }
     private var microphoneForegroundEnabled = false
     private var voiceAudioManager: AudioManager? = null
     private var previousAudioMode: Int? = null
     private var previousCommunicationDevice: AudioDeviceInfo? = null
     private var bluetoothScoStarted = false
     private var voiceRouteAwaitingTts = false
-    private val voiceCaptureTimeout = Runnable {
-        // 10 秒收音逾時必須一併清掉視覺狀態，否則下一次雙擊會被誤判成「關閉」。
-        stopVoiceCapture()
-        stopVoiceBall()
-        updateBallValues()
-    }
     private var pendingAiSpeech: String? = null
     private var aiSpeechActive = false
     private var lastHealthCheckMs = 0L
@@ -528,41 +526,93 @@ class OverlayService : Service() {
     private fun handleBallTap() {
         val pending = pendingIdleTap
         if (pending != null) {
-            handler.removeCallbacks(pending)
-            pendingIdleTap = null
-            // 已進入語音動畫、收音或助手播報時，第二次雙擊一律視為「關閉」。
-            // 圓形球與方形框共用 voiceBallActive，因此兩種外觀都能確實停止。
-            if (voiceBallActive || voiceCaptureActive || voiceRouteAwaitingTts || aiSpeechActive) {
-                handler.removeCallbacks(voiceCaptureTimeout)
-                pendingAiSpeech = null
-                stopVoiceCapture()
-                textToSpeech?.stop()
-                voiceRouteAwaitingTts = false
-                stopVoiceBall()
-                updateBallValues()
-                return
+            handler.removeCallbacks(pending); pendingIdleTap = null
+            if (voiceConversationActive || voiceCaptureActive || voiceRouteAwaitingTts || aiSpeechActive) {
+                pendingAiSpeech = null; endVoiceConversation(); textToSpeech?.stop(); updateBallValues(); return
             }
-
-            // 先確認語音辨識真的進入收音；燈號改由 onReadyForSpeech 啟動。
-            startVoiceCapture()
-            return
+            voiceConversationActive = true; voiceSpeechDetected = false; voiceIdleDeadlineMs = 0L
+            startVoiceCapture(); return
         }
-        val singleTap = Runnable {
-            pendingIdleTap = null
-            setExpanded(!expanded)
-        }
+        val singleTap = Runnable { pendingIdleTap = null; setExpanded(!expanded) }
         pendingIdleTap = singleTap
         handler.postDelayed(singleTap, DOUBLE_TAP_TIMEOUT_MS)
     }
 
-    /**
-     * 麥克風只在使用者連點語音球時啟動，最多 10 秒。
-     * 優先使用 Android 裝置端辨識；辨識完成、失敗或逾時都立即釋放資源。
-     */
-    /**
-     * 麥克風只在使用者雙擊圓形球／方形框時啟動。
-     * 藍牙通訊路由先建立，暖機後才開始單次辨識；10 秒從 startListening 後計算。
-     */
+    private fun scheduleVoiceIdleTimeout(resetDeadline: Boolean) {
+        if (!voiceConversationActive) return
+        if (resetDeadline || voiceIdleDeadlineMs <= System.currentTimeMillis()) voiceIdleDeadlineMs = System.currentTimeMillis() + VOICE_BALL_DURATION_MS
+        handler.removeCallbacks(voiceIdleTimeout)
+        val remaining = voiceIdleDeadlineMs - System.currentTimeMillis()
+        if (remaining <= 0L) endVoiceConversation() else handler.postDelayed(voiceIdleTimeout, remaining)
+    }
+
+    private fun startVoiceCapture(keepAudioRoute: Boolean = false, resetIdleTimeout: Boolean = true) {
+        if (!voiceConversationActive || voiceCaptureActive || aiSpeechActive) return
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            voiceConversationActive = false
+            speakAiMessage("要使用語音球呼叫助手，請先開啟助手主畫面並允許麥克風權限。"); return
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            endVoiceConversation(); speakAiMessage("目前手機沒有可用的語音辨識服務。"); return
+        }
+        if (!keepAudioRoute || voiceAudioManager == null) prepareVoiceAudioRoute()
+        val routedToBluetooth = bluetoothScoStarted
+        val recognizer = runCatching {
+            if (!routedToBluetooth && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SpeechRecognizer.isOnDeviceRecognitionAvailable(this))
+                SpeechRecognizer.createOnDeviceSpeechRecognizer(this) else SpeechRecognizer.createSpeechRecognizer(this)
+        }.getOrElse { endVoiceConversation(); speakAiMessage("助手目前無法啟動語音辨識，請稍後再試。"); return }
+        speechRecognizer = recognizer; voiceCaptureActive = true; voiceSpeechDetected = false
+        recognizer.setRecognitionListener(object : RecognitionListener {
+            override fun onReadyForSpeech(params: android.os.Bundle?) { if (isIdleZeroBall()) startVoiceBall() else if (hasBallData()) startSquareVoiceFrame() }
+            override fun onBeginningOfSpeech() { voiceSpeechDetected = true; handler.removeCallbacks(voiceIdleTimeout) }
+            override fun onRmsChanged(rmsdB: Float) = Unit
+            override fun onBufferReceived(buffer: ByteArray?) = Unit
+            override fun onPartialResults(partialResults: android.os.Bundle?) { voiceSpeechDetected = true; handler.removeCallbacks(voiceIdleTimeout) }
+            override fun onEndOfSpeech() = Unit
+            override fun onEvent(eventType: Int, params: android.os.Bundle?) = Unit
+            override fun onResults(results: android.os.Bundle?) {
+                if (speechRecognizer !== recognizer || !voiceConversationActive) return
+                val phrases = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
+                val normalized = phrases.map { it.replace(" ", "").replace("　", "").replace("，", "").replace(",", "") }
+                stopSpeechRecognizerOnly()
+                if (normalized.any { p -> listOf("好了", "沒事", "没事", "關閉", "关闭", "拜拜").any(p::contains) }) { endVoiceConversation(); return }
+                val recognized = normalized.firstOrNull().orEmpty()
+                if (recognized.isBlank()) {
+                    val hadSpeech = voiceSpeechDetected; voiceSpeechDetected = false
+                    handler.postDelayed({ if (voiceConversationActive) startVoiceCapture(true, hadSpeech) }, 250L); return
+                }
+                val reply = if (normalized.any { p -> listOf("助手", "住手", "主手").any(p::contains) }) "在！我在，有什麼事？" else "我聽到了，請繼續。"
+                voiceRouteAwaitingTts = true
+                speakAiMessage(reply, continueConversation = true)
+            }
+            override fun onError(error: Int) {
+                if (speechRecognizer !== recognizer || !voiceConversationActive) return
+                val hadSpeech = voiceSpeechDetected; stopSpeechRecognizerOnly(); voiceSpeechDetected = false
+                if (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
+                    if (voiceIdleDeadlineMs > System.currentTimeMillis()) handler.postDelayed({ if (voiceConversationActive) startVoiceCapture(true, hadSpeech) }, 250L)
+                    else endVoiceConversation()
+                } else endVoiceConversation()
+            }
+        })
+        val request = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "zh-TW")
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, !routedToBluetooth)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2_500L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1_800L)
+        }
+        runCatching { recognizer.startListening(request); scheduleVoiceIdleTimeout(resetIdleTimeout) }
+            .onFailure { Log.e("VoiceCapture", "startListening failed", it); stopSpeechRecognizerOnly(); endVoiceConversation(); speakAiMessage("助手沒有聽清楚，請再叫我一次。") }
+    }
+
+    private fun endVoiceConversation() {
+        handler.removeCallbacks(voiceIdleTimeout); voiceConversationActive = false; voiceSpeechDetected = false; voiceIdleDeadlineMs = 0L
+        stopSpeechRecognizerOnly(); voiceRouteAwaitingTts = false; releaseVoiceAudioRoute(); stopVoiceBall(); updateBallValues()
+        Log.i("VoiceCapture", "Conversation closed; microphone and communication route released")
+    }
+
     private fun startVoiceCapture() {
         if (voiceCaptureActive || voiceRouteAwaitingTts) return
         Log.i("VoiceCapture", "Double-tap capture requested; appVisible=$appIsVisible, micFgs=$microphoneForegroundEnabled")
@@ -681,14 +731,12 @@ class OverlayService : Service() {
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 800L)
         }
 
-        handler.removeCallbacks(voiceCaptureTimeout)
         handler.postDelayed({
             if (!voiceCaptureActive || speechRecognizer !== recognizer) return@postDelayed
             runCatching {
                 Log.d("VoiceCapture", "Calling SpeechRecognizer.startListening")
                 recognizer.startListening(request)
-                handler.removeCallbacks(voiceCaptureTimeout)
-                handler.postDelayed(voiceCaptureTimeout, VOICE_BALL_DURATION_MS)
+
             }.onFailure {
                 stopVoiceCapture()
                 stopVoiceBall()
@@ -773,22 +821,10 @@ class OverlayService : Service() {
     }
 
     private fun stopSpeechRecognizerOnly() {
-        handler.removeCallbacks(voiceCaptureTimeout)
-        val recognizer = speechRecognizer
-        speechRecognizer = null
-        voiceCaptureActive = false
-        if (recognizer != null) {
-            runCatching { recognizer.cancel() }
-            runCatching { recognizer.destroy() }
-        }
+        val recognizer = speechRecognizer; speechRecognizer = null; voiceCaptureActive = false
+        if (recognizer != null) { runCatching { recognizer.cancel() }; runCatching { recognizer.destroy() } }
     }
-
-    private fun stopVoiceCapture() {
-        Log.d("VoiceCapture", "Stopping capture; recognizer destroyed and audio route released")
-        stopSpeechRecognizerOnly()
-        voiceRouteAwaitingTts = false
-        releaseVoiceAudioRoute()
-    }
+    private fun stopVoiceCapture() { endVoiceConversation() }
 
     private fun hasBallData(): Boolean {
         val active = store.getActiveOrders()
@@ -830,7 +866,7 @@ class OverlayService : Service() {
         handler.removeCallbacks(voiceBallTick)
         handler.post(voiceBallTick)
         handler.removeCallbacks(voiceBallTimeout)
-        handler.postDelayed(voiceBallTimeout, VOICE_BALL_DURATION_MS)
+        if (!voiceConversationActive) handler.postDelayed(voiceBallTimeout, VOICE_BALL_DURATION_MS)
     }
 
     private fun startAiSpeakingAnimation() {
@@ -869,79 +905,39 @@ class OverlayService : Service() {
         }
     }
 
-    private fun speakAiMessage(message: String) {
-        if (!ttsReady || textToSpeech == null) {
-            pendingAiSpeech = message
-            return
-        }
-        textToSpeech?.setAudioAttributes(
-            android.media.AudioAttributes.Builder()
-                .setUsage(
-                    if (bluetoothScoStarted && voiceRouteAwaitingTts)
-                        android.media.AudioAttributes.USAGE_VOICE_COMMUNICATION
-                    else
-                        android.media.AudioAttributes.USAGE_MEDIA
-                )
-                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH)
-                .build()
-        )
+    private fun speakAiMessage(message: String, continueConversation: Boolean = false) {
+        if (!ttsReady || textToSpeech == null) { pendingAiSpeech = message; return }
+        textToSpeech?.setAudioAttributes(android.media.AudioAttributes.Builder()
+            .setUsage(if (bluetoothScoStarted && voiceRouteAwaitingTts) android.media.AudioAttributes.USAGE_VOICE_COMMUNICATION else android.media.AudioAttributes.USAGE_MEDIA)
+            .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build())
         textToSpeech?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-            override fun onStart(utteranceId: String?) {
-                handler.post {
-                    aiSpeechActive = true
-                    startAiSpeakingAnimation()
-                }
-            }
-
+            override fun onStart(utteranceId: String?) { handler.post { aiSpeechActive = true; startAiSpeakingAnimation() } }
             override fun onDone(utteranceId: String?) {
                 handler.post {
-                    if (voiceRouteAwaitingTts) {
+                    if (continueConversation && voiceConversationActive) {
                         voiceRouteAwaitingTts = false
-                        releaseVoiceAudioRoute()
+                        handler.postDelayed({ stopAiSpeakingAnimation(); if (voiceConversationActive) startVoiceCapture(true, true) }, 180L)
+                    } else {
+                        if (voiceRouteAwaitingTts) { voiceRouteAwaitingTts = false; releaseVoiceAudioRoute() }
+                        handler.postDelayed({ if (textToSpeech?.isSpeaking != true) stopAiSpeakingAnimation() }, 180L)
                     }
-                    handler.postDelayed({
-                        if (textToSpeech?.isSpeaking != true) stopAiSpeakingAnimation()
-                    }, 180L)
                 }
             }
-
-            @Deprecated("Deprecated in Java")
-            override fun onError(utteranceId: String?) {
-                handler.post {
-                    if (voiceRouteAwaitingTts) {
-                        voiceRouteAwaitingTts = false
-                        releaseVoiceAudioRoute()
-                    }
-                    stopAiSpeakingAnimation()
-                }
-            }
-
-            override fun onError(utteranceId: String?, errorCode: Int) {
-                handler.post {
-                    if (voiceRouteAwaitingTts) {
-                        voiceRouteAwaitingTts = false
-                        releaseVoiceAudioRoute()
-                    }
-                    stopAiSpeakingAnimation()
-                }
-            }
-
-            override fun onStop(utteranceId: String?, interrupted: Boolean) {
-                handler.post {
-                    if (voiceRouteAwaitingTts) {
-                        voiceRouteAwaitingTts = false
-                        releaseVoiceAudioRoute()
-                    }
-                    stopAiSpeakingAnimation()
-                }
-            }
+            @Deprecated("Deprecated in Java") override fun onError(utteranceId: String?) { handleTtsCompletionError(continueConversation) }
+            override fun onError(utteranceId: String?, errorCode: Int) { handleTtsCompletionError(continueConversation) }
+            override fun onStop(utteranceId: String?, interrupted: Boolean) { handleTtsCompletionError(continueConversation) }
         })
-        textToSpeech?.speak(
-            message,
-            TextToSpeech.QUEUE_ADD,
-            null,
-            "delivery_ai_${System.currentTimeMillis()}"
-        )
+        textToSpeech?.speak(message, if (continueConversation) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, null, "delivery_ai_${System.currentTimeMillis()}")
+    }
+    private fun handleTtsCompletionError(continueConversation: Boolean) {
+        handler.post {
+            if (continueConversation && voiceConversationActive) {
+                voiceRouteAwaitingTts = false; stopAiSpeakingAnimation(); startVoiceCapture(true, true)
+            } else {
+                if (voiceRouteAwaitingTts) { voiceRouteAwaitingTts = false; releaseVoiceAudioRoute() }
+                stopAiSpeakingAnimation()
+            }
+        }
     }
 
     private fun startSquareVoiceFrame() {
