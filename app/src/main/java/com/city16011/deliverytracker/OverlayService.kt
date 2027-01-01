@@ -95,6 +95,14 @@ class OverlayService : Service() {
     private var lastOcrRestartAttemptMs = 0L
     private var ocrFailureAnnounced = false
     private var pendingIdleTap: Runnable? = null
+    private data class PendingCashWrite(val orderId: String, val amount: Double, val ordinal: Int, val createdAtMs: Long)
+    private var pendingCashWrite: PendingCashWrite? = null
+    private val pendingCashTimeout = Runnable {
+        if (pendingCashWrite != null) {
+            pendingCashWrite = null
+            if (voiceConversationActive) speakAiMessage("現金填寫已逾時，沒有寫入。", continueConversation = true)
+        }
+    }
     private val voiceBallTick = object : Runnable {
         override fun run() {
             if (!voiceBallActive) return
@@ -546,6 +554,157 @@ class OverlayService : Service() {
         if (remaining <= 0L) endVoiceConversation() else handler.postDelayed(voiceIdleTimeout, remaining)
     }
 
+    private fun clearPendingCashWrite() {
+        handler.removeCallbacks(pendingCashTimeout)
+        pendingCashWrite = null
+    }
+
+    private fun parseChineseNumber(value: String): Long? {
+        val digits = mapOf('零' to 0L, '〇' to 0L, '一' to 1L, '二' to 2L, '兩' to 2L, '三' to 3L, '四' to 4L, '五' to 5L, '六' to 6L, '七' to 7L, '八' to 8L, '九' to 9L)
+        if (value.isBlank()) return null
+        if (value.all { it in digits }) return value.fold(0L) { acc, ch -> acc * 10L + (digits[ch] ?: 0L) }
+        var total = 0L
+        var section = 0L
+        var number = 0L
+        for (ch in value) {
+            val digit = digits[ch]
+            if (digit != null) number = digit
+            else {
+                val unit = when (ch) { '十' -> 10L; '百' -> 100L; '千' -> 1000L; '萬', '万' -> 10000L; else -> return null }
+                if (unit == 10000L) {
+                    section = (section + number) * unit
+                    total += section
+                    section = 0L
+                    number = 0L
+                } else {
+                    section += (if (number == 0L) 1L else number) * unit
+                    number = 0L
+                }
+            }
+        }
+        return total + section + number
+    }
+
+    private fun extractVoiceAmount(text: String): Double? {
+        val numeric = Regex("""(?<!\d)\d{1,6}(?:\.\d{1,2})?(?!\d)""").find(text)?.value
+        if (numeric != null) return numeric.toDoubleOrNull()
+        val chinese = Regex("""[零〇一二兩三四五六七八九十百千萬万]+""").find(text)?.value ?: return null
+        return parseChineseNumber(chinese)?.toDouble()
+    }
+
+    private fun extractCashOrdinal(text: String): Int? {
+        val raw = Regex("""第([一二兩三四五六七八九十\d]+)筆""").find(text)?.groupValues?.getOrNull(1) ?: return null
+        return raw.toIntOrNull() ?: parseChineseNumber(raw)?.toInt()
+    }
+
+    private fun formatMoney(value: Double): String = String.format(Locale.TAIWAN, "%.0f", value)
+
+    private fun todayStatsReply(question: String): String {
+        val now = System.currentTimeMillis()
+        val start = Calendar.getInstance(Locale.TAIWAN).apply {
+            timeInMillis = now
+            add(Calendar.HOUR_OF_DAY, -4)
+            set(Calendar.HOUR_OF_DAY, 4)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        val end = Calendar.getInstance(Locale.TAIWAN).apply { timeInMillis = start; add(Calendar.DAY_OF_MONTH, 1) }.timeInMillis
+        val orders = store.getAllOrders().filter {
+            val ts = it.deliveredAtMs.takeIf { value -> value > 0L } ?: it.createdAtMs
+            it.isCompleted && !it.isCancelled && ts >= start && ts < end
+        }
+        val config = store.getLawConfig()
+        val stats = DiffEngine.summarize(orders, config)
+        val diff = orders.sumOf { order ->
+            val groupCount = orders.count { if (order.groupId.isBlank()) it.orderId == order.orderId else it.groupId == order.groupId }
+            DiffEngine.calcOrderLawDiff(order, config, now, groupCount)
+        }
+        val workMs = orders.sumOf { DiffEngine.calcOrderServiceDurationMs(it, now) }
+        val minutes = workMs / 60000.0
+        val income = store.getCumulativeTotalIncome(now)
+        val bonus = orders.sumOf { it.bonusAmount?.takeIf { amount -> amount > 0.0 } ?: 0.0 }
+        val perKm = if (stats.totalKm > 0.0) stats.grossFare / stats.totalKm else 0.0
+        val threshold = config.kmGreenThreshold
+        return when {
+            question.contains("差額") || question.contains("專法") -> "今日專法參考差額為" + formatMoney(diff) + "元。"
+            question.contains("現金") -> "今日收取現金為" + formatMoney(stats.cashCollected) + "元。"
+            question.contains("加成") || question.contains("獎勵") || question.contains("小費") -> "今日加成收入為" + formatMoney(bonus) + "元。"
+            question.contains("每公里") || question.contains("公里") || question.contains("18") ->
+                "今日平均每公里" + String.format(Locale.TAIWAN, "%.1f", perKm) + "元，" +
+                    (if (perKm >= threshold) "達到" else "低於") + formatMoney(threshold) + "元每公里門檻。"
+            question.contains("分鐘") || question.contains("時間") || question.contains("多久") -> "今日接單服務時間約" + minutes.toInt() + "分鐘。"
+            question.contains("幾單") || question.contains("幾筆") || question.contains("單數") || question.contains("接單") -> "今日完成" + stats.orderCount + "單。"
+            question.contains("完成收入") || question.contains("跑單收入") -> "今日完成收入為" + formatMoney(stats.grossFare) + "元。"
+            question.contains("收入") || question.contains("賺") || question.contains("多少錢") -> "今日收入為" + formatMoney(income) + "元。"
+            else -> "今日收入" + formatMoney(income) + "元，專法參考差額" + formatMoney(diff) + "元。今日完成" + stats.orderCount + "單，接單服務時間約" + minutes.toInt() + "分鐘。"
+        }
+    }
+
+    private fun handleVoiceUtterance(rawText: String) {
+        val text = rawText.replace(" ", "").replace("　", "")
+        val pending = pendingCashWrite
+        if (pending != null) {
+            if (text.contains("取消")) {
+                clearPendingCashWrite()
+                speakAiMessage("已取消現金填寫，沒有寫入。", continueConversation = true)
+                return
+            }
+            if (text.contains("確認")) {
+                clearPendingCashWrite()
+                val order = store.getActiveOrders().firstOrNull { it.orderId == pending.orderId }
+                if (order == null || (!order.hasCashPayment && order.cashCollected <= 0.0)) {
+                    speakAiMessage("原本指定的現金單已不存在，沒有寫入。", continueConversation = true)
+                } else {
+                    store.updateManualCash(pending.orderId, pending.amount)
+                    lastSignature = ""
+                    refreshOverlay()
+                    updateBallValues()
+                    speakAiMessage("已確認，第" + pending.ordinal + "筆現金單已填入" + formatMoney(pending.amount) + "元。", continueConversation = true)
+                }
+                return
+            }
+            speakAiMessage("這筆現金金額還在等待確認，請說確認或取消。", continueConversation = true)
+            return
+        }
+        if (text.contains("胎壓")) {
+            val tire = TirePressurePrefs.load(this)
+            val sensor = if (tire.sensorBound) "目前以感測器讀值為準。" else "目前尚未接上胎壓感測器，先以手動基準值為準。"
+            speakAiMessage("前輪基準" + formatMoney(tire.front) + tire.unit + "，後輪基準" + formatMoney(tire.rear) + tire.unit + "。" + sensor, continueConversation = true)
+            return
+        }
+        val statsKeywords = listOf("收入", "賺", "差額", "幾單", "幾筆", "單數", "接單", "公里", "每公里", "時間", "分鐘", "多久", "加成", "獎勵", "小費", "統計", "現金")
+        if (statsKeywords.any(text::contains)) {
+            speakAiMessage(todayStatsReply(text), continueConversation = true)
+            return
+        }
+        val amount = extractVoiceAmount(text)
+        if (amount != null) {
+            val cashOrders = store.getActiveOrders().filter { it.hasCashPayment || it.cashCollected > 0.0 }
+            if (cashOrders.isEmpty()) {
+                speakAiMessage("目前沒有待填寫的現金單。", continueConversation = true)
+                return
+            }
+            val ordinal = extractCashOrdinal(text)
+            val index = when { ordinal != null -> ordinal - 1; cashOrders.size == 1 -> 0; else -> -1 }
+            if (index < 0) {
+                speakAiMessage("目前有" + cashOrders.size + "筆現金單，請指定第一筆、第二筆或第N筆，再說金額。", continueConversation = true)
+                return
+            }
+            val order = cashOrders.getOrNull(index)
+            if (order == null) {
+                speakAiMessage("目前沒有第" + (ordinal ?: index + 1) + "筆現金單。", continueConversation = true)
+                return
+            }
+            clearPendingCashWrite()
+            pendingCashWrite = PendingCashWrite(order.orderId, amount, index + 1, System.currentTimeMillis())
+            handler.postDelayed(pendingCashTimeout, 10_000L)
+            speakAiMessage("第" + (index + 1) + "筆現金單，金額" + formatMoney(amount) + "元。請說確認或取消。", continueConversation = true)
+            return
+        }
+        speakAiMessage("我可以幫你查今日統計、填寫現金，或查詢胎壓。你直接問我就可以。", continueConversation = true)
+    }
+
     private fun startVoiceCapture(keepAudioRoute: Boolean = false, resetIdleTimeout: Boolean = true) {
         if (!voiceConversationActive || voiceCaptureActive || aiSpeechActive) return
         if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
@@ -581,9 +740,16 @@ class OverlayService : Service() {
                     val hadSpeech = voiceSpeechDetected; voiceSpeechDetected = false
                     handler.postDelayed({ if (voiceConversationActive) startVoiceCapture(true, hadSpeech) }, 250L); return
                 }
-                val reply = if (normalized.any { p -> listOf("助手", "住手", "主手").any(p::contains) }) "在！我在，有什麼事？" else "我聽到了，請繼續。"
-                voiceRouteAwaitingTts = true
-                speakAiMessage(reply, continueConversation = true)
+                val utterance = normalized.firstOrNull().orEmpty()
+                if (normalized.any { p -> listOf("助手", "住手", "主手").any(p::contains) } &&
+                    normalized.all { p -> listOf("助手", "住手", "主手").any(p::contains) }
+                ) {
+                    voiceRouteAwaitingTts = true
+                    speakAiMessage("在！我在，有什麼事？", continueConversation = true)
+                } else {
+                    voiceRouteAwaitingTts = true
+                    handleVoiceUtterance(utterance)
+                }
             }
             override fun onError(error: Int) {
                 if (speechRecognizer !== recognizer || !voiceConversationActive) return
@@ -608,7 +774,7 @@ class OverlayService : Service() {
     }
 
     private fun endVoiceConversation() {
-        handler.removeCallbacks(voiceIdleTimeout); voiceConversationActive = false; voiceSpeechDetected = false; voiceIdleDeadlineMs = 0L
+        handler.removeCallbacks(voiceIdleTimeout); clearPendingCashWrite(); voiceConversationActive = false; voiceSpeechDetected = false; voiceIdleDeadlineMs = 0L
         stopSpeechRecognizerOnly(); voiceRouteAwaitingTts = false; releaseVoiceAudioRoute(); stopVoiceBall(); updateBallValues()
         Log.i("VoiceCapture", "Conversation closed; microphone and communication route released")
     }
@@ -779,10 +945,10 @@ class OverlayService : Service() {
                 handler.post {
                     if (continueConversation && voiceConversationActive) {
                         voiceRouteAwaitingTts = false
-                        handler.postDelayed({ stopAiSpeakingAnimation(); if (voiceConversationActive) startVoiceCapture(true, true) }, 180L)
+                        handler.postDelayed({ stopAiSpeakingAnimation(); if (voiceConversationActive) startVoiceCapture(true, true) }, 150L)
                     } else {
                         if (voiceRouteAwaitingTts) { voiceRouteAwaitingTts = false; releaseVoiceAudioRoute() }
-                        handler.postDelayed({ if (textToSpeech?.isSpeaking != true) stopAiSpeakingAnimation() }, 180L)
+                        handler.postDelayed({ if (textToSpeech?.isSpeaking != true) stopAiSpeakingAnimation() }, 150L)
                     }
                 }
             }
