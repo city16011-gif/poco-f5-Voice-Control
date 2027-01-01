@@ -827,9 +827,9 @@ class OverlayService : Service() {
             )
         }.getOrDefault(date)
         return if (orders.isEmpty()) {
-            "$label沒有完成訂單。"
+            "\${label}沒有完成訂單。"
         } else {
-            "$label共完成${orders.size}單，你要看第幾筆？"
+            "\${label}共完成${orders.size}單，你要看第幾筆？"
         }
     }
 
