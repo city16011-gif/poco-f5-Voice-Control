@@ -602,7 +602,7 @@ class OverlayService : Service() {
 
     private fun todayStatsReply(question: String): String {
         val now = System.currentTimeMillis()
-        val start = Calendar.getInstance(Locale.TAIWAN).apply {
+        val todayStart = Calendar.getInstance(Locale.TAIWAN).apply {
             timeInMillis = now
             add(Calendar.HOUR_OF_DAY, -4)
             set(Calendar.HOUR_OF_DAY, 4)
@@ -610,35 +610,93 @@ class OverlayService : Service() {
             set(Calendar.SECOND, 0)
             set(Calendar.MILLISECOND, 0)
         }.timeInMillis
-        val end = Calendar.getInstance(Locale.TAIWAN).apply { timeInMillis = start; add(Calendar.DAY_OF_MONTH, 1) }.timeInMillis
+
+        val periodName: String
+        val start: Long
+        val end: Long
+        when {
+            question.contains("上週") || question.contains("上周") -> {
+                periodName = "上週"
+                val thisWeekStart = Calendar.getInstance(Locale.TAIWAN).apply {
+                    timeInMillis = todayStart
+                    while (get(Calendar.DAY_OF_WEEK) != Calendar.MONDAY) add(Calendar.DAY_OF_MONTH, -1)
+                }.timeInMillis
+                start = thisWeekStart - 7L * 24L * 60L * 60L * 1000L
+                end = thisWeekStart
+            }
+            question.contains("雙週") || question.contains("雙周") || question.contains("兩週") || question.contains("兩周") -> {
+                periodName = "雙週"
+                val anchor = Calendar.getInstance(Locale.TAIWAN).apply {
+                    set(2026, Calendar.DECEMBER, 21, 4, 0, 0)
+                    set(Calendar.MILLISECOND, 0)
+                }.timeInMillis
+                val days = Math.floorDiv(todayStart - anchor, 24L * 60L * 60L * 1000L)
+                val periodIndex = Math.floorDiv(days, 14L)
+                start = anchor + periodIndex * 14L * 24L * 60L * 60L * 1000L
+                end = start + 14L * 24L * 60L * 60L * 1000L
+            }
+            question.contains("本週") || question.contains("本周") -> {
+                periodName = "本週"
+                start = Calendar.getInstance(Locale.TAIWAN).apply {
+                    timeInMillis = todayStart
+                    while (get(Calendar.DAY_OF_WEEK) != Calendar.MONDAY) add(Calendar.DAY_OF_MONTH, -1)
+                }.timeInMillis
+                end = start + 7L * 24L * 60L * 60L * 1000L
+            }
+            else -> {
+                periodName = "今日"
+                start = todayStart
+                end = start + 24L * 60L * 60L * 1000L
+            }
+        }
+
         val orders = store.getAllOrders().filter {
-            val ts = it.deliveredAtMs.takeIf { value -> value > 0L } ?: it.createdAtMs
-            it.isCompleted && !it.isCancelled && ts >= start && ts < end
+            val timestamp = it.deliveredAtMs.takeIf { value -> value > 0L } ?: it.createdAtMs
+            it.isCompleted && !it.isCancelled && timestamp >= start && timestamp < end
         }
         val config = store.getLawConfig()
+        val snapshot = if (periodName == "上週") store.getLastWeekStatsSnapshot() else null
         val stats = DiffEngine.summarize(orders, config)
-        val diff = orders.sumOf { order ->
-            val groupCount = orders.count { if (order.groupId.isBlank()) it.orderId == order.orderId else it.groupId == order.groupId }
+        val diff = snapshot?.totalLawDiff ?: orders.sumOf { order ->
+            val groupCount = orders.count {
+                if (order.groupId.isBlank()) it.orderId == order.orderId else it.groupId == order.groupId
+            }
             DiffEngine.calcOrderLawDiff(order, config, now, groupCount)
         }
-        val workMs = orders.sumOf { DiffEngine.calcOrderServiceDurationMs(it, now) }
-        val minutes = workMs / 60000.0
-        val income = store.getCumulativeTotalIncome(now)
-        val bonus = orders.sumOf { it.bonusAmount?.takeIf { amount -> amount > 0.0 } ?: 0.0 }
-        val perKm = if (stats.totalKm > 0.0) stats.grossFare / stats.totalKm else 0.0
+        val workMs = snapshot?.totalWorkDurationMs ?: orders.sumOf { DiffEngine.calcOrderServiceDurationMs(it, now) }
+        val minutes = workMs / 60000L
+        val bonus = snapshot?.totalBonus
+            ?: orders.sumOf { it.bonusAmount?.takeIf { amount -> amount > 0.0 } ?: 0.0 }
+        val grossFare = snapshot?.grossFare ?: stats.grossFare
+        val cash = snapshot?.cashCollected ?: stats.cashCollected
+        val orderCount = snapshot?.orderCount ?: stats.orderCount
+        val totalKm = stats.totalKm
+        val perKm = snapshot?.averagePerKm ?: if (totalKm > 0.0) grossFare / totalKm else 0.0
+        val income = snapshot?.totalIncome ?: if (periodName == "上週") {
+            orders.sumOf { it.fare - it.cashCollected }
+        } else {
+            store.getCumulativeTotalIncome(now)
+        }
         val threshold = config.kmGreenThreshold
+
         return when {
-            question.contains("差額") || question.contains("專法") -> "今日專法參考差額為" + formatMoney(diff) + "元。"
-            question.contains("現金") -> "今日收取現金為" + formatMoney(stats.cashCollected) + "元。"
-            question.contains("加成") || question.contains("獎勵") || question.contains("小費") -> "今日加成收入為" + formatMoney(bonus) + "元。"
+            question.contains("差額") || question.contains("專法") ->
+                periodName + "專法差額" + formatMoney(diff) + "元。"
+            question.contains("現金") -> periodName + "收取現金" + formatMoney(cash) + "元。"
+            question.contains("加成") || question.contains("獎勵") || question.contains("小費") ->
+                periodName + "加成收入" + formatMoney(bonus) + "元。"
             question.contains("每公里") || question.contains("公里") || question.contains("18") ->
-                "今日平均每公里" + String.format(Locale.TAIWAN, "%.1f", perKm) + "元，" +
-                    (if (perKm >= threshold) "達到" else "低於") + formatMoney(threshold) + "元每公里門檻。"
-            question.contains("分鐘") || question.contains("時間") || question.contains("多久") -> "今日接單服務時間約" + minutes.toInt() + "分鐘。"
-            question.contains("幾單") || question.contains("幾筆") || question.contains("單數") || question.contains("接單") -> "今日完成" + stats.orderCount + "單。"
-            question.contains("完成收入") || question.contains("跑單收入") -> "今日完成收入為" + formatMoney(stats.grossFare) + "元。"
-            question.contains("收入") || question.contains("賺") || question.contains("多少錢") -> "今日收入為" + formatMoney(income) + "元。"
-            else -> "今日收入" + formatMoney(income) + "元，專法參考差額" + formatMoney(diff) + "元。今日完成" + stats.orderCount + "單，接單服務時間約" + minutes.toInt() + "分鐘。"
+                periodName + "平均每公里" + String.format(Locale.TAIWAN, "%.1f", perKm) + "元，" +
+                    if (perKm >= threshold) "達標。" else "未達標。"
+            question.contains("分鐘") || question.contains("時間") || question.contains("多久") ->
+                periodName + "接單時間約" + minutes + "分鐘。"
+            question.contains("幾單") || question.contains("幾筆") || question.contains("單數") || question.contains("接單") ->
+                periodName + "完成" + orderCount + "單。"
+            question.contains("完成收入") || question.contains("跑單收入") ->
+                periodName + "完成收入" + formatMoney(grossFare) + "元。"
+            question.contains("收入") || question.contains("賺") || question.contains("多少錢") ->
+                periodName + "總收入" + formatMoney(income) + "元。"
+            else -> periodName + orderCount + "單，收入" + formatMoney(grossFare) + "元。"
         }
     }
 
@@ -679,7 +737,7 @@ class OverlayService : Service() {
             speakAiMessage(todayStatsReply(text), continueConversation = true)
             return
         }
-        val statsKeywords = listOf("收入", "賺", "差額", "幾單", "幾筆", "單數", "接單", "公里", "每公里", "時間", "分鐘", "多久", "加成", "獎勵", "小費", "統計")
+        val statsKeywords = listOf("收入", "賺", "差額", "幾單", "幾筆", "單數", "接單", "公里", "每公里", "時間", "分鐘", "多久", "加成", "獎勵", "小費", "統計", "本週", "本周", "上週", "上周", "雙週", "雙周", "兩週", "兩周")
         if (statsKeywords.any(text::contains)) {
             speakAiMessage(todayStatsReply(text), continueConversation = true)
             return
