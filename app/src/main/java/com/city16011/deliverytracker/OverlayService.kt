@@ -597,8 +597,11 @@ class OverlayService : Service() {
                         it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO
                 }
                 if (bluetoothDevice != null) {
+                    audio.mode = AudioManager.MODE_IN_COMMUNICATION
                     bluetoothScoStarted = audio.setCommunicationDevice(bluetoothDevice)
-                    if (bluetoothScoStarted) audio.mode = AudioManager.MODE_IN_COMMUNICATION
+                    if (!bluetoothScoStarted) {
+                        previousAudioMode?.let { audio.mode = it }
+                    }
                 }
             } else {
                 val bluetoothOutput = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any {
