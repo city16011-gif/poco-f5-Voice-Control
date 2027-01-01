@@ -42,6 +42,8 @@ import android.widget.LinearLayout
 import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.ScrollView
+import android.widget.ArrayAdapter
+import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.IntentSenderRequest
@@ -2997,6 +2999,56 @@ class MainActivity : AppCompatActivity() {
         return box
     }
 
+    private fun showEditTirePressureDialog() {
+        val current = TirePressurePrefs.load(this)
+        val frontInput = EditText(this).apply {
+            hint = "前輪胎壓"
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+            setText(current.front.toString().removeSuffix(".0"))
+            textSize = 16f
+        }
+        val rearInput = EditText(this).apply {
+            hint = "後輪胎壓"
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+            setText(current.rear.toString().removeSuffix(".0"))
+            textSize = 16f
+        }
+        val unitSpinner = Spinner(this).apply {
+            adapter = ArrayAdapter(
+                this@MainActivity,
+                android.R.layout.simple_spinner_dropdown_item,
+                listOf("PSI", "bar", "kPa")
+            )
+            setSelection(listOf("PSI", "bar", "kPa").indexOf(current.unit).coerceAtLeast(0))
+        }
+        val form = column().apply {
+            setPadding(dp(18), dp(8), dp(18), dp(8))
+            addView(labelText("前輪基準值", 13f, true, "#E2E8F0"))
+            addView(frontInput)
+            addView(labelText("後輪基準值", 13f, true, "#E2E8F0"))
+            addView(rearInput)
+            addView(labelText("單位", 13f, true, "#E2E8F0"))
+            addView(unitSpinner)
+            addView(labelText("目前尚未連接感測器；之後連接後以感測器讀值為準。", 12f, false, "#94A3B8"))
+        }
+        AlertDialog.Builder(this)
+            .setTitle("胎壓基準設定")
+            .setView(form)
+            .setPositiveButton("儲存") { _, _ ->
+                val front = frontInput.text.toString().toDoubleOrNull()
+                val rear = rearInput.text.toString().toDoubleOrNull()
+                val unit = unitSpinner.selectedItem?.toString() ?: "PSI"
+                if (front == null || rear == null || !TirePressurePrefs.save(this, front, rear, unit)) {
+                    Toast.makeText(this, "請輸入有效的前後輪胎壓數值", Toast.LENGTH_LONG).show()
+                } else {
+                    Toast.makeText(this, "胎壓基準已儲存", Toast.LENGTH_SHORT).show()
+                    renderCurrentTab()
+                }
+            }
+            .setNegativeButton("取消", null)
+            .show()
+    }
+
     private fun buildSettingsPage(): View {
         val box = column()
         val cfg = store.getLawConfig()
@@ -3011,6 +3063,20 @@ class MainActivity : AppCompatActivity() {
 
         box.addView(actionButton("編輯專法參數（時薪／基本／18km）") {
             showEditLawConfigDialog()
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply {
+                topMargin = dp(4)
+            }
+        })
+
+        val tirePressure = TirePressurePrefs.load(this)
+        box.addView(card(
+            "胎壓基準設定",
+            "前輪 ${tirePressure.front} ${tirePressure.unit}｜後輪 ${tirePressure.rear} ${tirePressure.unit}\n${if (tirePressure.sensorBound) "已連接胎壓感測器，後續以感測器讀值為準" else "尚未接感測器；目前使用手動基準值"}",
+            Color.parseColor("#22C55E")
+        ))
+        box.addView(actionButton("設定前後輪胎壓") {
+            showEditTirePressureDialog()
         }.apply {
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply {
                 topMargin = dp(4)
