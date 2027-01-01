@@ -480,6 +480,14 @@ class MainActivity : AppCompatActivity() {
             } else {
                 Toast.makeText(this, "需要完整相簿照片權限，才能監聽新截圖", Toast.LENGTH_LONG).show()
             }
+            requestInitialMicrophonePermissionIfNeeded()
+        }
+
+    private val microphonePermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (!granted) {
+                Toast.makeText(this, "未允許麥克風權限，語音球暫時無法收音", Toast.LENGTH_LONG).show()
+            }
         }
 
     // 手動選取圖片後，直接交給原生 OCR 解析。
@@ -1015,7 +1023,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun requestInitialGalleryPermissionIfNeeded() {
         val prefs = getSharedPreferences("app_first_launch", MODE_PRIVATE)
-        if (prefs.getBoolean("gallery_permission_prompted", false)) return
+        if (prefs.getBoolean("gallery_permission_prompted", false)) {
+            requestInitialMicrophonePermissionIfNeeded()
+            return
+        }
 
         val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             Manifest.permission.READ_MEDIA_IMAGES
@@ -1027,6 +1038,19 @@ class MainActivity : AppCompatActivity() {
         prefs.edit().putBoolean("gallery_permission_prompted", true).apply()
         if (!granted) {
             galleryPermissionLauncher.launch(permission)
+        } else {
+            requestInitialMicrophonePermissionIfNeeded()
+        }
+    }
+
+    private fun requestInitialMicrophonePermissionIfNeeded() {
+        val prefs = getSharedPreferences("app_first_launch", MODE_PRIVATE)
+        if (prefs.getBoolean("microphone_permission_prompted", false)) return
+        prefs.edit().putBoolean("microphone_permission_prompted", true).apply()
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            microphonePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
 
