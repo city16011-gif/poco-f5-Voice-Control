@@ -674,12 +674,16 @@ class OverlayService : Service() {
             speakAiMessage("前輪基準" + formatMoney(tire.front) + tire.unit + "，後輪基準" + formatMoney(tire.rear) + tire.unit + "。" + sensor, continueConversation = true)
             return
         }
-        val statsKeywords = listOf("收入", "賺", "差額", "幾單", "幾筆", "單數", "接單", "公里", "每公里", "時間", "分鐘", "多久", "加成", "獎勵", "小費", "統計", "現金")
+        val amount = extractVoiceAmount(text)
+        if (text.contains("現金") && amount == null) {
+            speakAiMessage(todayStatsReply(text), continueConversation = true)
+            return
+        }
+        val statsKeywords = listOf("收入", "賺", "差額", "幾單", "幾筆", "單數", "接單", "公里", "每公里", "時間", "分鐘", "多久", "加成", "獎勵", "小費", "統計")
         if (statsKeywords.any(text::contains)) {
             speakAiMessage(todayStatsReply(text), continueConversation = true)
             return
         }
-        val amount = extractVoiceAmount(text)
         if (amount != null) {
             val cashOrders = store.getActiveOrders().filter { it.hasCashPayment || it.cashCollected > 0.0 }
             if (cashOrders.isEmpty()) {
