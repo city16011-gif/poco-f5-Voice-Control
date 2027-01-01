@@ -30,6 +30,15 @@ class AutoScreenshotOcrService : Service() {
     private var processing = false
     private var imageObserver: ContentObserver? = null
 
+    private val heartbeat = object : Runnable {
+        override fun run() {
+            getSharedPreferences(AI_GUARD_PREFS, MODE_PRIVATE).edit()
+                .putLong(KEY_OCR_HEARTBEAT_MS, System.currentTimeMillis())
+                .apply()
+            handler.postDelayed(this, HEARTBEAT_INTERVAL_MS)
+        }
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -38,6 +47,11 @@ class AutoScreenshotOcrService : Service() {
             seedExistingScreenshots()
             registerScreenshotObserver()
         }
+        getSharedPreferences(AI_GUARD_PREFS, MODE_PRIVATE).edit()
+            .putBoolean(KEY_OCR_ACTIVE, true)
+            .apply()
+        handler.removeCallbacks(heartbeat)
+        handler.post(heartbeat)
         return START_STICKY
     }
 
@@ -177,6 +191,10 @@ class AutoScreenshotOcrService : Service() {
         imageObserver?.let { contentResolver.unregisterContentObserver(it) }
         imageObserver = null
         handler.removeCallbacksAndMessages(null)
+        getSharedPreferences(AI_GUARD_PREFS, MODE_PRIVATE).edit()
+            .putBoolean(KEY_OCR_ACTIVE, false)
+            .putLong(KEY_OCR_HEARTBEAT_MS, 0L)
+            .apply()
         pendingUris.clear()
         super.onDestroy()
     }
@@ -186,5 +204,9 @@ class AutoScreenshotOcrService : Service() {
         private const val CHANNEL_ID = "gallery_screenshot_ocr"
         private const val NOTIFICATION_ID = 1002
         private const val MAX_SCAN_ROWS = 80
+        private const val AI_GUARD_PREFS = "ai_background_guard"
+        private const val KEY_OCR_ACTIVE = "ocr_monitor_active"
+        private const val KEY_OCR_HEARTBEAT_MS = "ocr_monitor_heartbeat_ms"
+        private const val HEARTBEAT_INTERVAL_MS = 15_000L
     }
 }
