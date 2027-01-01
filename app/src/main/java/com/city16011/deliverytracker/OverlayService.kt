@@ -62,7 +62,7 @@ class OverlayService : Service() {
     private var idleBlueSweepDrawable: IdlePurpleRedSweepDrawable? = null
     private var idleBlueSweepActive = false
     private var voiceBallActive = false
-    private var voiceBallDrawable: VoiceBallDrawable? = null
+    private var voiceBallDrawable: android.graphics.drawable.Drawable? = null
     private var pendingIdleTap: Runnable? = null
     private val voiceBallTick = object : Runnable {
         override fun run() {
@@ -376,25 +376,32 @@ class OverlayService : Service() {
     }
 
     private fun handleBallTap() {
-        if (!isIdleZeroBall()) {
-            pendingIdleTap?.let(handler::removeCallbacks)
-            pendingIdleTap = null
-            setExpanded(!expanded)
-            return
-        }
         val pending = pendingIdleTap
         if (pending != null) {
             handler.removeCallbacks(pending)
             pendingIdleTap = null
-            startVoiceBall()
-        } else {
-            val singleTap = Runnable {
-                pendingIdleTap = null
-                if (isIdleZeroBall()) setExpanded(!expanded)
+            if (isIdleZeroBall()) {
+                startVoiceBall()
+            } else if (hasBallData()) {
+                startSquareVoiceFrame()
+            } else {
+                setExpanded(!expanded)
             }
-            pendingIdleTap = singleTap
-            handler.postDelayed(singleTap, DOUBLE_TAP_TIMEOUT_MS)
+            return
         }
+        val singleTap = Runnable {
+            pendingIdleTap = null
+            setExpanded(!expanded)
+        }
+        pendingIdleTap = singleTap
+        handler.postDelayed(singleTap, DOUBLE_TAP_TIMEOUT_MS)
+    }
+
+    private fun hasBallData(): Boolean {
+        val active = store.getActiveOrders()
+        val all = store.getAllOrders()
+        return active.isNotEmpty() || ocrPreviewActive ||
+            getUberDayBadgeTotal(active, all) > 0
     }
 
     private fun isIdleZeroBall(): Boolean {
@@ -425,6 +432,17 @@ class OverlayService : Service() {
             if (attached) runCatching { windowManager.updateViewLayout(root, params) }
         }
         voiceBallDrawable = VoiceBallDrawable()
+        bubble?.background = voiceBallDrawable
+        handler.removeCallbacks(voiceBallTick)
+        handler.post(voiceBallTick)
+        handler.removeCallbacks(voiceBallTimeout)
+        handler.postDelayed(voiceBallTimeout, VOICE_BALL_DURATION_MS)
+    }
+
+    private fun startSquareVoiceFrame() {
+        if (!hasBallData() || expanded) return
+        voiceBallActive = true
+        voiceBallDrawable = SquareVoiceFrameDrawable()
         bubble?.background = voiceBallDrawable
         handler.removeCallbacks(voiceBallTick)
         handler.post(voiceBallTick)
@@ -1269,6 +1287,78 @@ class OverlayService : Service() {
             paint.strokeWidth = dpF(4.2f)
             paint.color = Color.rgb(255, 205, 75)
             canvas.drawCircle(cx, cy, innerRadius, paint)
+            paint.strokeCap = Paint.Cap.BUTT
+        }
+
+        override fun setAlpha(alpha: Int) { paint.alpha = alpha }
+        override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) {
+            paint.colorFilter = colorFilter
+        }
+        override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+    }
+
+    private inner class SquareVoiceFrameDrawable : android.graphics.drawable.Drawable() {
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val density = resources.displayMetrics.density
+        private fun dpF(value: Float) = value * density
+
+        override fun draw(canvas: Canvas) {
+            val b = bounds
+            val w = b.width().toFloat()
+            val h = b.height().toFloat()
+            if (w <= 0f || h <= 0f) return
+            val cx = b.exactCenterX()
+            val cy = b.exactCenterY()
+            val side = minOf(w, h) * 0.72f
+            val half = side / 2f
+            val time = android.os.SystemClock.uptimeMillis().toDouble() / 1000.0
+            val base = RectF(cx - half, cy - half, cx + half, cy + half)
+
+            // Preserve the existing day/night blue background, changing only its shape treatment.
+            paint.shader = null
+            paint.style = Paint.Style.FILL
+            paint.color = if (isDaytime) Color.rgb(30, 115, 220) else Color.rgb(18, 48, 92)
+            canvas.drawRoundRect(base, dpF(4f), dpF(4f), paint)
+
+            // Three gold square pulse frames expand and contract outside the fixed gold frame.
+            paint.style = Paint.Style.STROKE
+            paint.strokeCap = Paint.Cap.SQUARE
+            for (index in 0..2) {
+                val pulse = (0.5 + 0.5 * kotlin.math.sin(
+                    time * (2.0 * Math.PI / 1.15) - index * 0.78
+                )).toFloat()
+                val outward = dpF(2.5f + index * 4.5f + pulse * 4.0f)
+                val rect = RectF(base).apply { inset(-outward, -outward) }
+                paint.color = Color.argb((85 + pulse * 170).toInt(), 255, 205, 75)
+                paint.strokeWidth = dpF(3.2f)
+                canvas.drawRect(rect, paint)
+            }
+
+            // Blue voice columns stay inside the square and behind all TextViews.
+            val save = canvas.save()
+            canvas.clipRect(base)
+            paint.style = Paint.Style.STROKE
+            paint.strokeCap = Paint.Cap.ROUND
+            val xs = floatArrayOf(cx - side * 0.23f, cx, cx + side * 0.23f)
+            for (i in xs.indices) {
+                val pulse = (0.5 + 0.5 * kotlin.math.sin(
+                    time * (2.0 * Math.PI / 0.92) + i * 0.78
+                )).toFloat()
+                paint.color = Color.argb((35 + pulse * 55).toInt(), 25, 135, 255)
+                paint.strokeWidth = dpF(17f)
+                canvas.drawLine(xs[i], base.top, xs[i], base.bottom, paint)
+                paint.color = Color.argb((125 + pulse * 130).toInt(), 45, 175, 255)
+                paint.strokeWidth = dpF(10.5f)
+                canvas.drawLine(xs[i], base.top, xs[i], base.bottom, paint)
+            }
+            canvas.restoreToCount(save)
+
+            // Fixed gold square frame.
+            paint.style = Paint.Style.STROKE
+            paint.strokeCap = Paint.Cap.SQUARE
+            paint.strokeWidth = dpF(4.2f)
+            paint.color = Color.rgb(255, 205, 75)
+            canvas.drawRect(base, paint)
             paint.strokeCap = Paint.Cap.BUTT
         }
 
