@@ -5,6 +5,8 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -64,6 +66,10 @@ class OverlayService : Service() {
     private var voiceBallActive = false
     private var voiceBallOffsetApplied = false
     private var voiceBallDrawable: android.graphics.drawable.Drawable? = null
+    private var textToSpeech: TextToSpeech? = null
+    private var ttsReady = false
+    private var pendingAiSpeech: String? = null
+    private var aiSpeechActive = false
     private var pendingIdleTap: Runnable? = null
     private val voiceBallTick = object : Runnable {
         override fun run() {
@@ -126,6 +132,7 @@ class OverlayService : Service() {
         super.onCreate()
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         store = OrderStore(applicationContext)
+        initializeAiSpeech()
         appIsVisible = getSharedPreferences("overlay_visibility", MODE_PRIVATE)
             .getBoolean("app_visible", false)
         startForeground(NOTIFICATION_ID, buildNotification())
@@ -151,6 +158,10 @@ class OverlayService : Service() {
                 appIsVisible = false
                 root?.visibility = View.VISIBLE
                 refreshOverlay()
+            }
+            ACTION_AI_SPEAK -> {
+                val message = intent.getStringExtra(EXTRA_AI_SPEAK_TEXT).orEmpty()
+                if (message.isNotBlank()) speakAiMessage(message)
             }
             ACTION_OCR_PREVIEW -> {
                 ocrPreviewActive = true
@@ -190,6 +201,9 @@ class OverlayService : Service() {
         handler.removeCallbacks(tick)
         stopIdleBlueSweep()
         stopVoiceBall()
+        textToSpeech?.stop()
+        textToSpeech?.shutdown()
+        textToSpeech = null
         detachSafely()
         super.onDestroy()
     }
@@ -442,6 +456,78 @@ class OverlayService : Service() {
         handler.post(voiceBallTick)
         handler.removeCallbacks(voiceBallTimeout)
         handler.postDelayed(voiceBallTimeout, VOICE_BALL_DURATION_MS)
+    }
+
+    private fun startAiSpeakingAnimation() {
+        if (expanded || appIsVisible || !attached) return
+        if (isIdleZeroBall()) {
+            startVoiceBall()
+        } else if (hasBallData()) {
+            startSquareVoiceFrame()
+        } else {
+            startVoiceBall()
+        }
+        handler.removeCallbacks(voiceBallTimeout)
+    }
+
+    private fun stopAiSpeakingAnimation() {
+        if (!aiSpeechActive) return
+        aiSpeechActive = false
+        stopVoiceBall()
+        updateBallValues()
+    }
+
+    private fun initializeAiSpeech() {
+        textToSpeech = TextToSpeech(applicationContext) { status ->
+            if (status == TextToSpeech.SUCCESS) {
+                val languageResult = textToSpeech?.setLanguage(Locale.TRADITIONAL_CHINESE)
+                ttsReady = languageResult != TextToSpeech.LANG_MISSING_DATA &&
+                    languageResult != TextToSpeech.LANG_NOT_SUPPORTED
+                textToSpeech?.setSpeechRate(1.0f)
+                if (ttsReady) {
+                    pendingAiSpeech?.also {
+                        pendingAiSpeech = null
+                        speakAiMessage(it)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun speakAiMessage(message: String) {
+        if (!ttsReady || textToSpeech == null) {
+            pendingAiSpeech = message
+            return
+        }
+        textToSpeech?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) {
+                handler.post {
+                    aiSpeechActive = true
+                    startAiSpeakingAnimation()
+                }
+            }
+
+            override fun onDone(utteranceId: String?) {
+                handler.postDelayed({
+                    if (textToSpeech?.isSpeaking != true) stopAiSpeakingAnimation()
+                }, 180L)
+            }
+
+            @Deprecated("Deprecated in Java")
+            override fun onError(utteranceId: String?) {
+                handler.post { stopAiSpeakingAnimation() }
+            }
+
+            override fun onError(utteranceId: String?, errorCode: Int) {
+                handler.post { stopAiSpeakingAnimation() }
+            }
+        })
+        textToSpeech?.speak(
+            message,
+            TextToSpeech.QUEUE_ADD,
+            null,
+            "delivery_ai_${System.currentTimeMillis()}"
+        )
     }
 
     private fun startSquareVoiceFrame() {
@@ -1649,6 +1735,8 @@ class OverlayService : Service() {
     companion object {
         const val ACTION_REFRESH = "com.city16011.deliverytracker.action.REFRESH_OVERLAY"
         const val ACTION_OCR_PREVIEW = "com.city16011.deliverytracker.action.OCR_PREVIEW"
+        const val ACTION_AI_SPEAK = "com.city16011.deliverytracker.action.AI_SPEAK"
+        const val EXTRA_AI_SPEAK_TEXT = "ai_speak_text"
         const val EXTRA_OCR_PREVIEW_STACKED = "ocr_preview_stacked"
         const val ACTION_STOP = "com.city16011.deliverytracker.action.STOP_OVERLAY"
         const val ACTION_HIDE = "com.city16011.deliverytracker.action.HIDE_OVERLAY"
