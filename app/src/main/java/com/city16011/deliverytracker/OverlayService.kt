@@ -2096,7 +2096,7 @@ class OverlayService : Service() {
         private const val ACTION_DELIVER_ORDER = "deliver"
         private const val CHANNEL_ID = "overlay_fg_channel"
         private const val NOTIFICATION_ID = 1001
-        private const val DOUBLE_TAP_TIMEOUT_MS = 280L
+        private const val DOUBLE_TAP_TIMEOUT_MS = 500L
         private const val VOICE_BALL_DURATION_MS = 10_000L
     }
 }
