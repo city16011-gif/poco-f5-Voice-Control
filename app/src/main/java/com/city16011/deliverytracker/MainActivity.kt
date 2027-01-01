@@ -2854,6 +2854,11 @@ class MainActivity : AppCompatActivity() {
                 }
                 setOnClickListener {
                     selectedCalendarDate = key
+                    getSharedPreferences("voice_completed_selection", MODE_PRIVATE).edit()
+                        .putString("date", selectedCalendarDate)
+                        .remove("order_id")
+                        .apply()
+                    expandedCompletedOrderId = ""
                     renderCurrentTab()
                 }
             }
@@ -2966,6 +2971,10 @@ class MainActivity : AppCompatActivity() {
             }
             info.setOnClickListener {
                 expandedCompletedOrderId = if (expanded) "" else o.orderId
+                getSharedPreferences("voice_completed_selection", MODE_PRIVATE).edit()
+                    .putString("date", selectedCalendarDate)
+                    .putString("order_id", expandedCompletedOrderId)
+                    .apply()
                 renderCurrentTab()
             }
             item.addView(info)
