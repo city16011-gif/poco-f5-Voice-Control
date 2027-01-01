@@ -838,7 +838,7 @@ class OverlayService : Service() {
      * 由懸浮語音球發出指令時，將 MainActivity 帶回前景。
      */
     private fun handleVoiceNavigation(text: String): Boolean {
-        val wantsNavigation = listOf("打開", "開啟", "進入", "切換", "切到", "我要看", "我要設定", "我要統計", "我要接單", "我要主頁", "看一下", "回到", "返回", "顯示").any(text::contains)
+        val wantsNavigation = listOf("打開", "開啟", "進入", "切換", "切到", "我要看", "我要設定", "我要統計", "我要接單", "我要主頁", "看一下", "看完成頁", "看完成單", "看統計", "看設定", "看主頁", "看接單", "回到", "返回", "顯示").any(text::contains)
         val targetTab = when {
             text.contains("設定") -> 3
             text.contains("完成") -> 2
@@ -847,7 +847,7 @@ class OverlayService : Service() {
             else -> null
         }
         val wantsForeground = listOf(
-            "前景", "打開APP", "開啟APP", "打開外送助手", "開啟外送助手",
+            "前景", "打開APP", "開啟APP", "我要看APP", "我要看外送助手", "打開外送助手", "開啟外送助手",
             "回到APP", "顯示APP", "開啟主畫面", "回到主畫面"
         ).any(text::contains)
 
