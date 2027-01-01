@@ -460,7 +460,7 @@ class OverlayService : Service() {
             MotionEvent.ACTION_MOVE -> {
                 val dx = (event.rawX - ballDownX).toInt()
                 val dy = (event.rawY - ballDownY).toInt()
-                if (abs(dx) > dp(7) || abs(dy) > dp(7)) ballMoved = true
+                if (abs(dx) > dp(28) || abs(dy) > dp(28)) ballMoved = true
                 if (ballMoved) moveOverlay(ballStartX + dx, ballStartY + dy)
                 true
             }
@@ -491,12 +491,7 @@ class OverlayService : Service() {
                 return
             }
 
-            // 閒置時雙擊才啟動短時收音，不因目前球上是否有訂單資料而漏掉呼叫。
-            if (isIdleZeroBall()) {
-                startVoiceBall()
-            } else if (hasBallData()) {
-                startSquareVoiceFrame()
-            }
+            // 先確認語音辨識真的進入收音；燈號改由 onReadyForSpeech 啟動。
             startVoiceCapture()
             return
         }
@@ -559,7 +554,13 @@ class OverlayService : Service() {
         }
 
         recognizer.setRecognitionListener(object : RecognitionListener {
-            override fun onReadyForSpeech(params: android.os.Bundle?) = Unit
+            override fun onReadyForSpeech(params: android.os.Bundle?) {
+                if (isIdleZeroBall()) {
+                    startVoiceBall()
+                } else if (hasBallData()) {
+                    startSquareVoiceFrame()
+                }
+            }
             override fun onBeginningOfSpeech() = Unit
             override fun onRmsChanged(rmsdB: Float) = Unit
             override fun onBufferReceived(buffer: ByteArray?) = Unit
@@ -2096,7 +2097,7 @@ class OverlayService : Service() {
         private const val ACTION_DELIVER_ORDER = "deliver"
         private const val CHANNEL_ID = "overlay_fg_channel"
         private const val NOTIFICATION_ID = 1001
-        private const val DOUBLE_TAP_TIMEOUT_MS = 500L
+        private const val DOUBLE_TAP_TIMEOUT_MS = 350L
         private const val VOICE_BALL_DURATION_MS = 10_000L
     }
 }
