@@ -767,8 +767,75 @@ class OverlayService : Service() {
         }
     }
 
+    /**
+     * 語音導覽：只切換 APP 既有頁面，不改動頁面資料或原有功能。
+     * 由懸浮語音球發出指令時，將 MainActivity 帶回前景。
+     */
+    private fun handleVoiceNavigation(text: String): Boolean {
+        val wantsNavigation = listOf("打開", "開啟", "進入", "切換", "切到", "我要看", "看一下", "顯示").any(text::contains)
+        val targetTab = when {
+            text.contains("設定") -> 3
+            text.contains("完成") -> 2
+            text.contains("統計") -> 1
+            text.contains("主頁") || text.contains("接單") -> 0
+            else -> null
+        }
+        val wantsForeground = listOf(
+            "前景", "打開APP", "開啟APP", "打開外送助手", "開啟外送助手",
+            "回到APP", "顯示APP", "開啟主畫面", "回到主畫面"
+        ).any(text::contains)
+
+        if (targetTab != null && wantsNavigation) {
+            if (openMainActivity(targetTab)) {
+                speakAiMessage(
+                    when (targetTab) {
+                        0 -> "好，幫你打開主頁。"
+                        1 -> "好，幫你打開統計頁。"
+                        2 -> "好，幫你打開完成頁。"
+                        else -> "好，幫你打開設定頁。"
+                    },
+                    continueConversation = true
+                )
+            } else {
+                speakAiMessage("目前無法把外送助手切到前景。", continueConversation = true)
+            }
+            return true
+        }
+
+        if (wantsForeground) {
+            if (openMainActivity(null)) {
+                speakAiMessage("好，幫你把外送助手切到前景。", continueConversation = true)
+            } else {
+                speakAiMessage("目前無法把外送助手切到前景。", continueConversation = true)
+            }
+            return true
+        }
+        return false
+    }
+
+    private fun openMainActivity(targetTab: Int?): Boolean {
+        return runCatching {
+            val intent = Intent(this, MainActivity::class.java).apply {
+                addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP
+                )
+                if (targetTab != null) {
+                    putExtra(EXTRA_VOICE_TARGET_TAB, targetTab)
+                }
+            }
+            startActivity(intent)
+            true
+        }.onFailure {
+            Log.e("VoiceNavigation", "Unable to bring delivery app to foreground", it)
+        }.getOrDefault(false)
+    }
+
     private fun handleVoiceUtterance(rawText: String) {
         val text = rawText.replace(" ", "").replace("　", "")
+
+        if (handleVoiceNavigation(text)) return
 
         if (pendingBackupDestination) {
             when {
@@ -2351,6 +2418,7 @@ class OverlayService : Service() {
         const val ACTION_AI_SPEAK = "com.city16011.deliverytracker.action.AI_SPEAK"
         const val ACTION_POST_UPDATE_CHECK = "com.city16011.deliverytracker.action.POST_UPDATE_CHECK"
         const val EXTRA_AI_SPEAK_TEXT = "ai_speak_text"
+        const val EXTRA_VOICE_TARGET_TAB = "voice_target_tab"
         private const val AI_GUARD_PREFS = "ai_background_guard"
         private const val KEY_OCR_MONITOR_ENABLED = "ocr_monitor_enabled"
         private const val KEY_OCR_HEARTBEAT_MS = "ocr_monitor_heartbeat_ms"
