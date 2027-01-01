@@ -62,6 +62,7 @@ class OverlayService : Service() {
     private var idleBlueSweepDrawable: IdlePurpleRedSweepDrawable? = null
     private var idleBlueSweepActive = false
     private var voiceBallActive = false
+    private var voiceBallOffsetApplied = false
     private var voiceBallDrawable: android.graphics.drawable.Drawable? = null
     private var pendingIdleTap: Runnable? = null
     private val voiceBallTick = object : Runnable {
@@ -380,7 +381,10 @@ class OverlayService : Service() {
         if (pending != null) {
             handler.removeCallbacks(pending)
             pendingIdleTap = null
-            if (isIdleZeroBall()) {
+            if (voiceBallActive) {
+                stopVoiceBall()
+                updateBallValues()
+            } else if (isIdleZeroBall()) {
                 startVoiceBall()
             } else if (hasBallData()) {
                 startSquareVoiceFrame()
@@ -429,6 +433,7 @@ class OverlayService : Service() {
         windowParams?.let { params ->
             params.width = dp(110)
             params.x = (params.x - dp(22)).coerceAtLeast(0)
+            voiceBallOffsetApplied = true
             if (attached) runCatching { windowManager.updateViewLayout(root, params) }
         }
         voiceBallDrawable = VoiceBallDrawable()
@@ -442,6 +447,7 @@ class OverlayService : Service() {
     private fun startSquareVoiceFrame() {
         if (!hasBallData() || expanded) return
         voiceBallActive = true
+        voiceBallOffsetApplied = false
         voiceBallDrawable = SquareVoiceFrameDrawable()
         bubble?.background = voiceBallDrawable
         handler.removeCallbacks(voiceBallTick)
@@ -456,13 +462,14 @@ class OverlayService : Service() {
         handler.removeCallbacks(voiceBallTick)
         handler.removeCallbacks(voiceBallTimeout)
         voiceBallDrawable = null
-        if (wasActive) {
+        if (wasActive && voiceBallOffsetApplied) {
             windowParams?.let { params ->
                 params.x = (params.x + dp(22)).coerceAtMost(
                     (resources.displayMetrics.widthPixels - params.width).coerceAtLeast(0)
                 )
             }
         }
+        voiceBallOffsetApplied = false
     }
 
     private fun createPanelDragListener() = View.OnTouchListener { _, event ->
