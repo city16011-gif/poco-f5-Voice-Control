@@ -863,7 +863,7 @@ class OverlayService : Service() {
             speakAiMessage("第" + (index + 1) + "筆現金單，金額" + formatMoney(amount) + "元。請說確認或取消。", continueConversation = true)
             return
         }
-        speakAiMessage("我可以幫你查今日統計、填寫現金，或查詢胎壓。你直接問我就可以。", continueConversation = true)
+        speakAiMessage("我可以查統計資料。", continueConversation = true)
     }
 
     private fun startVoiceCapture(keepAudioRoute: Boolean = false, resetIdleTimeout: Boolean = true) {
