@@ -5,6 +5,8 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
+import android.content.pm.ServiceInfo
+import android.util.Log
 import android.speech.SpeechRecognizer
 import android.speech.RecognizerIntent
 import android.speech.RecognitionListener
@@ -48,6 +50,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import java.io.File
 import java.util.Calendar
@@ -76,6 +79,7 @@ class OverlayService : Service() {
     private var ttsReady = false
     private var speechRecognizer: SpeechRecognizer? = null
     private var voiceCaptureActive = false
+    private var microphoneForegroundEnabled = false
     private var voiceAudioManager: AudioManager? = null
     private var previousAudioMode: Int? = null
     private var previousCommunicationDevice: AudioDeviceInfo? = null
@@ -156,7 +160,16 @@ class OverlayService : Service() {
         initializeAiSpeech()
         appIsVisible = getSharedPreferences("overlay_visibility", MODE_PRIVATE)
             .getBoolean("app_visible", false)
-        startForeground(NOTIFICATION_ID, buildNotification())
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            ServiceCompat.startForeground(
+                this,
+                NOTIFICATION_ID,
+                buildNotification(),
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            )
+        } else {
+            startForeground(NOTIFICATION_ID, buildNotification())
+        }
         isDaytime = isTaiwanDaytime()
         ensureOverlay()
         handler.post(tick)
@@ -172,6 +185,7 @@ class OverlayService : Service() {
             }
             ACTION_HIDE -> {
                 appIsVisible = true
+                promoteMicrophoneForegroundIfEligible()
                 dismissImagePopup()
                 root?.visibility = View.GONE
             }
@@ -267,6 +281,41 @@ class OverlayService : Service() {
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    /**
+     * 使用者在主畫面前景啟動懸浮球時，將既有服務升級為 microphone FGS。
+     * 此處只建立前景服務資格，不啟動 SpeechRecognizer、不開啟麥克風。
+     */
+    private fun promoteMicrophoneForegroundIfEligible() {
+        if (microphoneForegroundEnabled) return
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            Log.w("VoiceCapture", "Microphone FGS not promoted: RECORD_AUDIO not granted")
+            return
+        }
+
+        val foregroundTypes = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE or
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+        } else {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+        }
+
+        runCatching {
+            ServiceCompat.startForeground(
+                this,
+                NOTIFICATION_ID,
+                buildNotification(),
+                foregroundTypes
+            )
+            microphoneForegroundEnabled = true
+            Log.i("VoiceCapture", "OverlayService promoted to microphone FGS while app is visible")
+        }.onFailure {
+            Log.e("VoiceCapture", "Unable to promote OverlayService to microphone FGS", it)
+        }
+    }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         handler.removeCallbacks(tick)
@@ -513,6 +562,7 @@ class OverlayService : Service() {
      */
     private fun startVoiceCapture() {
         if (voiceCaptureActive || voiceRouteAwaitingTts) return
+        Log.i("VoiceCapture", "Double-tap capture requested; appVisible=$appIsVisible, micFgs=$microphoneForegroundEnabled")
         if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) !=
             android.content.pm.PackageManager.PERMISSION_GRANTED
         ) {
@@ -555,6 +605,7 @@ class OverlayService : Service() {
 
         recognizer.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: android.os.Bundle?) {
+                Log.i("VoiceCapture", "SpeechRecognizer ready; listening started")
                 if (isIdleZeroBall()) {
                     startVoiceBall()
                 } else if (hasBallData()) {
@@ -599,6 +650,7 @@ class OverlayService : Service() {
             }
 
             override fun onError(error: Int) {
+                Log.e("VoiceCapture", "SpeechRecognizer error=$error")
                 if (keywordHandled) return
                 stopVoiceCapture()
                 stopVoiceBall()
@@ -620,6 +672,7 @@ class OverlayService : Service() {
         handler.postDelayed({
             if (!voiceCaptureActive || speechRecognizer !== recognizer) return@postDelayed
             runCatching {
+                Log.d("VoiceCapture", "Calling SpeechRecognizer.startListening")
                 recognizer.startListening(request)
                 handler.removeCallbacks(voiceCaptureTimeout)
                 handler.postDelayed(voiceCaptureTimeout, VOICE_BALL_DURATION_MS)
@@ -718,6 +771,7 @@ class OverlayService : Service() {
     }
 
     private fun stopVoiceCapture() {
+        Log.d("VoiceCapture", "Stopping capture; recognizer destroyed and audio route released")
         stopSpeechRecognizerOnly()
         voiceRouteAwaitingTts = false
         releaseVoiceAudioRoute()
