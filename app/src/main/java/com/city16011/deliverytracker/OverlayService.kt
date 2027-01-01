@@ -1,5 +1,6 @@
 package com.city16011.deliverytracker
 
+import android.animation.ValueAnimator
 import android.app.AlertDialog
 import android.app.Notification
 import android.app.NotificationChannel
@@ -18,16 +19,19 @@ import android.graphics.Shader
 import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
@@ -61,6 +65,13 @@ class OverlayService : Service() {
     private var bubbleDiffBadge: TextView? = null
     private var idleBlueSweepDrawable: IdlePurpleRedSweepDrawable? = null
     private var idleBlueSweepActive = false
+    private var voiceRingMode = false
+    private var voiceRingDrawable: VoiceRingDrawable? = null
+    private var savedBallBackground: Drawable? = null
+    private var savedIdleSweepWasActive = false
+    private var voiceRingAnimator: ValueAnimator? = null
+    private var lastBallTapAt = 0L
+    private var pendingBallTap: Runnable? = null
     private val idleBlueSweepTick = object : Runnable {
         override fun run() {
             if (!idleBlueSweepActive) return
@@ -351,7 +362,32 @@ class OverlayService : Service() {
                 true
             }
             MotionEvent.ACTION_UP -> {
-                if (!ballMoved) setExpanded(!expanded)
+                if (!ballMoved) {
+                    val now = SystemClock.uptimeMillis()
+                    val timeout = ViewConfiguration.getDoubleTapTimeout().toLong()
+                    if (lastBallTapAt > 0L && now - lastBallTapAt <= timeout) {
+                        pendingBallTap?.let(handler::removeCallbacks)
+                        pendingBallTap = null
+                        lastBallTapAt = 0L
+                        toggleVoiceRingMode()
+                    } else {
+                        lastBallTapAt = now
+                        val tap = Runnable {
+                            if (lastBallTapAt == now) {
+                                lastBallTapAt = 0L
+                                pendingBallTap = null
+                                setExpanded(!expanded)
+                            }
+                        }
+                        pendingBallTap?.let(handler::removeCallbacks)
+                        pendingBallTap = tap
+                        handler.postDelayed(tap, timeout)
+                    }
+                } else {
+                    lastBallTapAt = 0L
+                    pendingBallTap?.let(handler::removeCallbacks)
+                    pendingBallTap = null
+                }
                 true
             }
             MotionEvent.ACTION_CANCEL -> true
@@ -1072,6 +1108,7 @@ class OverlayService : Service() {
         }
 
     private fun updateIdleBlueSweep(idle: Boolean, hasExtraContent: Boolean) {
+        if (voiceRingMode) return
         val ball = bubble ?: return
         if (idle) {
             if (idleBlueSweepDrawable == null) {
@@ -1094,6 +1131,50 @@ class OverlayService : Service() {
         idleBlueSweepActive = false
         handler.removeCallbacks(idleBlueSweepTick)
         idleBlueSweepDrawable = null
+    }
+
+    private fun toggleVoiceRingMode() {
+        val ball = bubble ?: return
+        if (!attached || expanded) return
+        if (!voiceRingMode) {
+            savedBallBackground = ball.background
+            savedIdleSweepWasActive = idleBlueSweepActive
+            stopIdleBlueSweep()
+            val drawable = VoiceRingDrawable(dp(1).toFloat()).also {
+                voiceRingDrawable = it
+                it.voiceMode = true
+            }
+            ball.background = drawable
+            voiceRingMode = true
+            voiceRingAnimator?.cancel()
+            voiceRingAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = 1500L
+                repeatCount = ValueAnimator.INFINITE
+                repeatMode = ValueAnimator.REVERSE
+                addUpdateListener { animation ->
+                    drawable.breathPhase = animation.animatedValue as Float
+                }
+                start()
+            }
+        } else {
+            voiceRingAnimator?.cancel()
+            voiceRingAnimator = null
+            voiceRingDrawable?.voiceMode = false
+            voiceRingDrawable = null
+            voiceRingMode = false
+            ball.background = savedBallBackground ?: bubbleBlueBackground(false)
+            savedBallBackground = null
+            if (savedIdleSweepWasActive) {
+                idleBlueSweepDrawable = ball.background as? IdlePurpleRedSweepDrawable
+                idleBlueSweepActive = idleBlueSweepDrawable != null
+                if (idleBlueSweepActive) {
+                    handler.removeCallbacks(idleBlueSweepTick)
+                    handler.post(idleBlueSweepTick)
+                }
+            }
+            savedIdleSweepWasActive = false
+            updateBallValues()
+        }
     }
 
     private inner class IdlePurpleRedSweepDrawable : android.graphics.drawable.Drawable() {
@@ -1311,6 +1392,16 @@ class OverlayService : Service() {
         formatClock(((nowMs - startMs) / 1000L).coerceAtLeast(0L))
 
     private fun detachSafely() {
+        pendingBallTap?.let(handler::removeCallbacks)
+        pendingBallTap = null
+        lastBallTapAt = 0L
+        voiceRingAnimator?.cancel()
+        voiceRingAnimator = null
+        voiceRingDrawable?.voiceMode = false
+        voiceRingDrawable = null
+        voiceRingMode = false
+        savedBallBackground = null
+        savedIdleSweepWasActive = false
         stopIdleBlueSweep()
         dismissImagePopup()
         val target = root ?: return
