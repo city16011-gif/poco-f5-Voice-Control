@@ -1145,8 +1145,9 @@ class OverlayService : Service() {
         if (idle) {
             if (idleBlueSweepDrawable == null) {
                 idleBlueSweepDrawable = IdlePurpleRedSweepDrawable()
-                ball.background = idleBlueSweepDrawable
             }
+            // Re-apply the original marquee after the temporary voice-ball background is removed.
+            ball.background = idleBlueSweepDrawable
             if (!idleBlueSweepActive) {
                 idleBlueSweepActive = true
                 handler.removeCallbacks(idleBlueSweepTick)
