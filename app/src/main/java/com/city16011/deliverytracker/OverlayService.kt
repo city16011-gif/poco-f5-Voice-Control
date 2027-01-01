@@ -704,7 +704,7 @@ class OverlayService : Service() {
     }
 
     private fun runVoiceBackup(uploadToCloud: Boolean) {
-        speakAiMessage(if (uploadToCloud) "開始建立完整備份並上傳雲端。" else "開始建立本機完整備份。", continueConversation = false)
+        speakAiMessage(if (uploadToCloud) "開始建立完整備份並上傳雲端。" else "開始建立本機完整備份。", continueConversation = true)
         Thread {
             val result = runCatching {
                 val zip = BackupManager(applicationContext).exportAllBackup(store).getOrThrow()
