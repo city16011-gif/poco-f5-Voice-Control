@@ -91,6 +91,8 @@ class OverlayService : Service() {
     private var voiceRouteAwaitingTts = false
     private var pendingAiSpeech: String? = null
     private var aiSpeechActive = false
+    @Volatile private var speechPulseAtMs = 0L
+    @Volatile private var speechPulseStrength = 0f
     private var lastHealthCheckMs = 0L
     private var lastOcrRestartAttemptMs = 0L
     private var ocrFailureAnnounced = false
@@ -1003,7 +1005,16 @@ class OverlayService : Service() {
             .setUsage(if (bluetoothScoStarted && voiceRouteAwaitingTts) android.media.AudioAttributes.USAGE_VOICE_COMMUNICATION else android.media.AudioAttributes.USAGE_MEDIA)
             .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build())
         textToSpeech?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-            override fun onStart(utteranceId: String?) { handler.post { aiSpeechActive = true; startAiSpeakingAnimation() } }
+            override fun onStart(utteranceId: String?) {
+                speechPulseStrength = 0.72f
+                speechPulseAtMs = android.os.SystemClock.uptimeMillis()
+                handler.post { aiSpeechActive = true; startAiSpeakingAnimation() }
+            }
+            override fun onRangeStart(utteranceId: String?, start: Int, end: Int, frame: Int) {
+                val spokenLength = (end - start).coerceAtLeast(1)
+                speechPulseStrength = (0.58f + spokenLength.coerceAtMost(8) * 0.045f).coerceAtMost(0.94f)
+                speechPulseAtMs = android.os.SystemClock.uptimeMillis()
+            }
             override fun onDone(utteranceId: String?) {
                 handler.post {
                     if (continueConversation && voiceConversationActive) {
@@ -1030,6 +1041,12 @@ class OverlayService : Service() {
                 stopAiSpeakingAnimation()
             }
         }
+    }
+
+    private fun currentSpeechEnvelope(): Float {
+        if (!aiSpeechActive) return 0f
+        val elapsed = (android.os.SystemClock.uptimeMillis() - speechPulseAtMs).coerceAtLeast(0L)
+        return (speechPulseStrength * kotlin.math.exp(-elapsed / 260.0)).toFloat().coerceIn(0f, 1f)
     }
 
     private fun startSquareVoiceFrame() {
@@ -1814,17 +1831,15 @@ class OverlayService : Service() {
             // The view grows temporarily, while this radius keeps the gold ball the same size.
             val radius = minOf(width, height) * 0.48f
             val innerRadius = radius - dpF(22.0f)
-            val time = android.os.SystemClock.uptimeMillis().toDouble() / 1000.0
+            val speech = currentSpeechEnvelope()
 
-            // Three blue rings pulse outward and inward OUTSIDE the fixed gold frame.
+            // Three blue rings react to TTS speech segments and fade during pauses, outside the fixed gold frame.
             // Each ring has its own phase so the expansion travels outward in waves.
             paint.shader = null
             paint.style = Paint.Style.STROKE
             paint.strokeCap = Paint.Cap.ROUND
             for (index in 0..2) {
-                val pulse = (0.5 + 0.5 * kotlin.math.sin(
-                    time * (2.0 * Math.PI / 1.15) - index * 0.78
-                )).toFloat()
+                val pulse = (speech * (0.72f + index * 0.14f)).coerceIn(0f, 1f)
                 val baseOffset = 4.0f + index * 5.0f
                 val outwardTravel = pulse * 4.5f
                 val ringRadius = innerRadius + dpF(baseOffset + outwardTravel)
@@ -1853,13 +1868,8 @@ class OverlayService : Service() {
             val columnX = floatArrayOf(cx - dpF(15.5f), cx, cx + dpF(15.5f))
             for (index in columnX.indices) {
                 // Independent, layered movement makes the columns feel like a live speech waveform.
-                val phase = time * 7.2 + index * 1.65
-                val wave = (
-                    0.50 +
-                        0.27 * kotlin.math.sin(phase) +
-                        0.15 * kotlin.math.sin(phase * 1.73 + index * 0.9) +
-                        0.08 * kotlin.math.sin(phase * 2.31 - index * 0.6)
-                    ).toFloat().coerceIn(0.08f, 1f)
+                val columnWeight = 0.78f + index * 0.11f
+                val wave = (0.08f + speech * columnWeight).coerceIn(0.06f, 1f)
                 val halfHeight = innerRadius * (0.24f + wave * 0.70f)
                 val top = cy - halfHeight
                 val bottom = cy + halfHeight
@@ -1909,7 +1919,7 @@ class OverlayService : Service() {
             val halfH = h / 2f - dpF(2f)
             val side = minOf(halfW, halfH) * 2f
             val half = side / 2f
-            val time = android.os.SystemClock.uptimeMillis().toDouble() / 1000.0
+            val speech = currentSpeechEnvelope()
             val base = RectF(cx - half, cy - half, cx + half, cy + half)
 
             // Preserve the existing day/night blue background, changing only its shape treatment.
@@ -1922,9 +1932,7 @@ class OverlayService : Service() {
             paint.style = Paint.Style.STROKE
             paint.strokeCap = Paint.Cap.SQUARE
             for (index in 0..2) {
-                val pulse = (0.5 + 0.5 * kotlin.math.sin(
-                    time * (2.0 * Math.PI / 1.15) - index * 0.78
-                )).toFloat()
+                val pulse = (speech * (0.72f + index * 0.14f)).coerceIn(0f, 1f)
                 val outward = dpF(2.0f + index * 3.5f + pulse * 3.0f)
                 val rect = RectF(base).apply { inset(-outward, -outward) }
                 paint.color = Color.argb((105 + pulse * 150).toInt(), 35, 145, 255)
@@ -1940,13 +1948,7 @@ class OverlayService : Service() {
             val xs = floatArrayOf(cx - side * 0.23f, cx, cx + side * 0.23f)
             for (i in xs.indices) {
                 // Each column changes height independently, like a speaking waveform.
-                val phase = time * 7.2 + i * 1.65
-                val wave = (
-                    0.50 +
-                        0.27 * kotlin.math.sin(phase) +
-                        0.15 * kotlin.math.sin(phase * 1.73 + i * 0.9) +
-                        0.08 * kotlin.math.sin(phase * 2.31 - i * 0.6)
-                    ).toFloat().coerceIn(0.08f, 1f)
+                val wave = (0.08f + speech * (0.78f + i * 0.11f)).coerceIn(0.06f, 1f)
                 val halfHeight = side * 0.5f * (0.24f + wave * 0.70f)
                 val top = cy - halfHeight
                 val bottom = cy + halfHeight
