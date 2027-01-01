@@ -433,6 +433,7 @@ class OverlayService : Service() {
 
     private fun setExpanded(value: Boolean) {
         if (!attached || expanded == value) return
+        if (value && voiceRingMode) toggleVoiceRingMode()
         expanded = value
         if (!expanded) {
             dismissImagePopup()
@@ -1019,7 +1020,7 @@ class OverlayService : Service() {
             hasDiffOnly -> Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
             else -> Gravity.CENTER
         }
-        if (displayedCount > 0) {
+        if (displayedCount > 0 && !voiceRingMode) {
             bubble?.background = bubbleBlueBackground(hasExtraContent)
         }
         windowParams?.let { params ->
