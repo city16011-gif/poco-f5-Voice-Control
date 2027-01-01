@@ -1116,9 +1116,13 @@ class OverlayService : Service() {
     private fun updateIdleBlueSweep(idle: Boolean, hasExtraContent: Boolean) {
         val ball = bubble ?: return
         if (marqueeHidden) {
-            stopIdleBlueSweep()
             idleBlueSweepDrawable = null
             ball.background = bubbleBlueBackground(hasExtraContent)
+            if (!idleBlueSweepActive) {
+                idleBlueSweepActive = true
+                handler.removeCallbacks(idleBlueSweepTick)
+                handler.post(idleBlueSweepTick)
+            }
             return
         }
         if (idle) {
@@ -1132,9 +1136,13 @@ class OverlayService : Service() {
                 handler.post(idleBlueSweepTick)
             }
         } else {
-            stopIdleBlueSweep()
             idleBlueSweepDrawable = null
             ball.background = bubbleBlueBackground(hasExtraContent)
+            if (!idleBlueSweepActive) {
+                idleBlueSweepActive = true
+                handler.removeCallbacks(idleBlueSweepTick)
+                handler.post(idleBlueSweepTick)
+            }
         }
     }
 
