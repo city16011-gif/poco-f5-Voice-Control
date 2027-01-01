@@ -168,6 +168,14 @@ class OverlayService : Service() {
                 val message = intent.getStringExtra(EXTRA_AI_SPEAK_TEXT).orEmpty()
                 if (message.isNotBlank()) speakAiMessage(message)
             }
+            ACTION_POST_UPDATE_CHECK -> {
+                handler.postDelayed({
+                    val prefs = getSharedPreferences(AI_GUARD_PREFS, MODE_PRIVATE)
+                    if (!prefs.getBoolean(KEY_OCR_MONITOR_ENABLED, false)) {
+                        speakAiMessage("外送助手已更新。截圖監聽尚未開啟，請進入外送助手主畫面，按下截圖監聽啟用。")
+                    }
+                }, 1_500L)
+            }
             ACTION_OCR_PREVIEW -> {
                 ocrPreviewActive = true
                 ocrPreviewStacked = intent.getBooleanExtra(EXTRA_OCR_PREVIEW_STACKED, false)
@@ -1793,6 +1801,7 @@ class OverlayService : Service() {
         const val ACTION_REFRESH = "com.city16011.deliverytracker.action.REFRESH_OVERLAY"
         const val ACTION_OCR_PREVIEW = "com.city16011.deliverytracker.action.OCR_PREVIEW"
         const val ACTION_AI_SPEAK = "com.city16011.deliverytracker.action.AI_SPEAK"
+        const val ACTION_POST_UPDATE_CHECK = "com.city16011.deliverytracker.action.POST_UPDATE_CHECK"
         const val EXTRA_AI_SPEAK_TEXT = "ai_speak_text"
         private const val AI_GUARD_PREFS = "ai_background_guard"
         private const val KEY_OCR_MONITOR_ENABLED = "ocr_monitor_enabled"
