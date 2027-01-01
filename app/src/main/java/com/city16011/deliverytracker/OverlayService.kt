@@ -409,6 +409,21 @@ class OverlayService : Service() {
     private fun startVoiceBall() {
         if (!isIdleZeroBall()) return
         voiceBallActive = true
+        // Expand only the temporary voice-ball drawing area; the gold ball itself keeps its original diameter.
+        bubble?.let { ball ->
+            val lp = ball.layoutParams as? LinearLayout.LayoutParams
+            if (lp != null) {
+                lp.width = dp(110)
+                lp.height = dp(108)
+                ball.layoutParams = lp
+            }
+            ball.setPadding(dp(9), dp(7), dp(9), dp(7))
+        }
+        windowParams?.let { params ->
+            params.width = dp(110)
+            params.x = (params.x - dp(22)).coerceAtLeast(0)
+            if (attached) runCatching { windowManager.updateViewLayout(root, params) }
+        }
         voiceBallDrawable = VoiceBallDrawable()
         bubble?.background = voiceBallDrawable
         handler.removeCallbacks(voiceBallTick)
@@ -418,10 +433,18 @@ class OverlayService : Service() {
     }
 
     private fun stopVoiceBall() {
+        val wasActive = voiceBallActive
         voiceBallActive = false
         handler.removeCallbacks(voiceBallTick)
         handler.removeCallbacks(voiceBallTimeout)
         voiceBallDrawable = null
+        if (wasActive) {
+            windowParams?.let { params ->
+                params.x = (params.x + dp(22)).coerceAtMost(
+                    (resources.displayMetrics.widthPixels - params.width).coerceAtLeast(0)
+                )
+            }
+        }
     }
 
     private fun createPanelDragListener() = View.OnTouchListener { _, event ->
@@ -1173,28 +1196,28 @@ class OverlayService : Service() {
 
             val cx = b.exactCenterX()
             val cy = b.exactCenterY()
+            // The view grows temporarily, while this radius keeps the gold ball the same size.
             val radius = minOf(width, height) * 0.48f
-            val innerRadius = radius - dpF(17.0f)
+            val innerRadius = radius - dpF(22.0f)
             val time = android.os.SystemClock.uptimeMillis().toDouble() / 1000.0
 
-            // Three thick blue breathing rings, all OUTSIDE the gold frame.
+            // Three blue rings pulse outward and inward OUTSIDE the fixed gold frame.
+            // Each ring has its own phase so the expansion travels outward in waves.
             paint.shader = null
             paint.style = Paint.Style.STROKE
             paint.strokeCap = Paint.Cap.ROUND
-            val ringRadii = floatArrayOf(
-                innerRadius + dpF(4.8f),
-                innerRadius + dpF(9.7f),
-                innerRadius + dpF(14.6f)
-            )
-            for (index in ringRadii.indices) {
+            for (index in 0..2) {
                 val pulse = (0.5 + 0.5 * kotlin.math.sin(
-                    time * (2.0 * Math.PI / 1.05) + index * 0.42
+                    time * (2.0 * Math.PI / 1.15) - index * 0.78
                 )).toFloat()
+                val baseOffset = 4.0f + index * 5.0f
+                val outwardTravel = pulse * 4.5f
+                val ringRadius = innerRadius + dpF(baseOffset + outwardTravel)
                 paint.color = Color.argb(
-                    (90 + pulse * 165).toInt().coerceIn(0, 255), 35, 155, 255
+                    (85 + pulse * 170).toInt().coerceIn(0, 255), 35, 155, 255
                 )
-                paint.strokeWidth = dpF(4.0f)
-                canvas.drawCircle(cx, cy, ringRadii[index], paint)
+                paint.strokeWidth = dpF(3.2f)
+                canvas.drawCircle(cx, cy, ringRadius, paint)
             }
 
             // Dark blue base fills the interior.
