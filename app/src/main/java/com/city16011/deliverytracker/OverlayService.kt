@@ -633,7 +633,10 @@ class OverlayService : Service() {
                         listOf("助手", "住手", "主手").any(phrase::contains)
                     }
                 ) {
-                    handleAssistantKeyword()
+                    // 不在 SpeechRecognizer callback 內直接 cancel/destroy；
+                    // 延後到 callback 返回後，避免辨識服務尚在派送結果時被銷毀，
+                    // 導致下一次雙擊無法重新啟動。
+                    handler.post { handleAssistantKeyword() }
                 }
             }
 
@@ -647,11 +650,15 @@ class OverlayService : Service() {
                         listOf("助手", "住手", "主手").any(phrase::contains)
                     }
                 ) {
-                    handleAssistantKeyword()
+                    handler.post { handleAssistantKeyword() }
                 } else {
-                    stopVoiceCapture()
-                    stopVoiceBall()
-                    updateBallValues()
+                    handler.post {
+                        if (!keywordHandled && speechRecognizer === recognizer) {
+                            stopVoiceCapture()
+                            stopVoiceBall()
+                            updateBallValues()
+                        }
+                    }
                 }
             }
 
