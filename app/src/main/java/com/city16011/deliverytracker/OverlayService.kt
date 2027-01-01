@@ -893,16 +893,23 @@ class OverlayService : Service() {
             override fun onResults(results: android.os.Bundle?) {
                 if (speechRecognizer !== recognizer || !voiceConversationActive) return
                 val phrases = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
-                val normalized = phrases.map { it.replace(" ", "").replace("　", "").replace("，", "").replace(",", "") }
+                val normalized = phrases.map {
+                    it.replace(Regex("[\\s，。！？、,.!?；;：:「」『』（）()\\\"']"), "")
+                        .replace(Regex("^(欸|喂|嘿|嗨)+"), "")
+                }
                 stopSpeechRecognizerOnly()
                 if (normalized.any { p -> listOf("好了", "沒事", "没事", "關閉", "关闭", "拜拜").any(p::contains) }) { endVoiceConversation(); return }
-                val recognized = normalized.firstOrNull().orEmpty()
-                if (recognized.isBlank()) {
+                if (normalized.none(String::isNotBlank)) {
                     val hadSpeech = voiceSpeechDetected; voiceSpeechDetected = false
                     handler.postDelayed({ if (voiceConversationActive) startVoiceCapture(true, hadSpeech) }, 250L); return
                 }
-                val utterance = normalized.firstOrNull().orEmpty()
-                val wakeWords = listOf("助手", "住手", "主手")
+                // Examine every ASR candidate: the best transcript is not always returned first.
+                // Strip punctuation before matching so "助手。" is still a wake-only utterance.
+                val wakeWords = listOf("小助手", "助手", "住手", "主手", "助理")
+                val wakeCandidate = normalized.firstOrNull { candidate ->
+                    wakeWords.any { candidate.startsWith(it) }
+                }
+                val utterance = wakeCandidate ?: normalized.firstOrNull(String::isNotBlank).orEmpty()
                 val wakeWord = wakeWords.firstOrNull { utterance.startsWith(it) }
                 val commandAfterWake = if (wakeWord != null) utterance.removePrefix(wakeWord).trim() else utterance
                 voiceRouteAwaitingTts = true
