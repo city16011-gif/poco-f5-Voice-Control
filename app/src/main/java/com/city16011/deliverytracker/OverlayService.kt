@@ -5,6 +5,9 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
+import android.speech.SpeechRecognizer
+import android.speech.RecognizerIntent
+import android.speech.RecognitionListener
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.content.Intent
@@ -69,6 +72,11 @@ class OverlayService : Service() {
     private var voiceBallDrawable: android.graphics.drawable.Drawable? = null
     private var textToSpeech: TextToSpeech? = null
     private var ttsReady = false
+    private var speechRecognizer: SpeechRecognizer? = null
+    private var voiceCaptureActive = false
+    private val voiceCaptureTimeout = Runnable {
+        stopVoiceCapture()
+    }
     private var pendingAiSpeech: String? = null
     private var aiSpeechActive = false
     private var lastHealthCheckMs = 0L
@@ -83,6 +91,7 @@ class OverlayService : Service() {
         }
     }
     private val voiceBallTimeout = Runnable {
+        stopVoiceCapture()
         stopVoiceBall()
         updateBallValues()
     }
@@ -255,6 +264,7 @@ class OverlayService : Service() {
     override fun onTaskRemoved(rootIntent: Intent?) {
         handler.removeCallbacks(tick)
         stopIdleBlueSweep()
+        stopVoiceCapture()
         stopVoiceBall()
         detachSafely()
         stopForeground(STOP_FOREGROUND_REMOVE)
@@ -265,6 +275,7 @@ class OverlayService : Service() {
     override fun onDestroy() {
         handler.removeCallbacks(tick)
         stopIdleBlueSweep()
+        stopVoiceCapture()
         stopVoiceBall()
         textToSpeech?.stop()
         textToSpeech?.shutdown()
@@ -460,13 +471,19 @@ class OverlayService : Service() {
         if (pending != null) {
             handler.removeCallbacks(pending)
             pendingIdleTap = null
-            if (voiceBallActive) {
+            if (voiceCaptureActive) {
+                stopVoiceCapture()
+                stopVoiceBall()
+                updateBallValues()
+            } else if (voiceBallActive) {
                 stopVoiceBall()
                 updateBallValues()
             } else if (isIdleZeroBall()) {
                 startVoiceBall()
+                startVoiceCapture()
             } else if (hasBallData()) {
                 startSquareVoiceFrame()
+                startVoiceCapture()
             } else {
                 setExpanded(!expanded)
             }
@@ -478,6 +495,93 @@ class OverlayService : Service() {
         }
         pendingIdleTap = singleTap
         handler.postDelayed(singleTap, DOUBLE_TAP_TIMEOUT_MS)
+    }
+
+    /**
+     * 麥克風只在使用者連點語音球時啟動，最多 10 秒。
+     * 優先使用 Android 裝置端辨識；辨識完成、失敗或逾時都立即釋放資源。
+     */
+    private fun startVoiceCapture() {
+        if (voiceCaptureActive) return
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            speakAiMessage("要使用語音球呼叫助手，請先開啟助手主畫面並允許麥克風權限。")
+            return
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            speakAiMessage("目前手機沒有可用的語音辨識服務。")
+            return
+        }
+
+        val recognizer = runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                SpeechRecognizer.isOnDeviceRecognitionAvailable(this)
+            ) {
+                SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
+            } else {
+                SpeechRecognizer.createSpeechRecognizer(this)
+            }
+        }.getOrElse {
+            speakAiMessage("助手目前無法啟動語音辨識，請稍後再試。")
+            return
+        }
+
+        speechRecognizer = recognizer
+        voiceCaptureActive = true
+        recognizer.setRecognitionListener(object : RecognitionListener {
+            override fun onReadyForSpeech(params: android.os.Bundle?) = Unit
+            override fun onBeginningOfSpeech() = Unit
+            override fun onRmsChanged(rmsdB: Float) = Unit
+            override fun onBufferReceived(buffer: ByteArray?) = Unit
+            override fun onEndOfSpeech() = Unit
+            override fun onEvent(eventType: Int, params: android.os.Bundle?) = Unit
+            override fun onPartialResults(partialResults: android.os.Bundle?) = Unit
+
+            override fun onResults(results: android.os.Bundle?) {
+                val phrases = results
+                    ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                    .orEmpty()
+                val calledAssistant = phrases.any { it.replace(" ", "").contains("助手") }
+                stopVoiceCapture()
+                if (calledAssistant) {
+                    speakAiMessage("在！我在，有什麼事？")
+                }
+            }
+
+            override fun onError(error: Int) {
+                stopVoiceCapture()
+            }
+        })
+
+        val request = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "zh-TW")
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1_200L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 800L)
+        }
+        handler.removeCallbacks(voiceCaptureTimeout)
+        handler.postDelayed(voiceCaptureTimeout, VOICE_BALL_DURATION_MS)
+        runCatching {
+            recognizer.startListening(request)
+        }.onFailure {
+            stopVoiceCapture()
+            speakAiMessage("助手沒有聽清楚，請再叫我一次。")
+        }
+    }
+
+    private fun stopVoiceCapture() {
+        handler.removeCallbacks(voiceCaptureTimeout)
+        val recognizer = speechRecognizer
+        speechRecognizer = null
+        voiceCaptureActive = false
+        if (recognizer != null) {
+            runCatching { recognizer.cancel() }
+            runCatching { recognizer.destroy() }
+        }
     }
 
     private fun hasBallData(): Boolean {
