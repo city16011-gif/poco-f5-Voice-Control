@@ -890,7 +890,7 @@ class OverlayService : Service() {
     }
 
     private fun endVoiceConversation() {
-        handler.removeCallbacks(voiceIdleTimeout); clearPendingCashWrite(); voiceConversationActive = false; voiceSpeechDetected = false; voiceIdleDeadlineMs = 0L
+        handler.removeCallbacks(voiceIdleTimeout); clearPendingCashWrite(); pendingBackupDestination = false; voiceConversationActive = false; voiceSpeechDetected = false; voiceIdleDeadlineMs = 0L
         stopSpeechRecognizerOnly(); voiceRouteAwaitingTts = false; releaseVoiceAudioRoute(); stopVoiceBall(); updateBallValues()
         Log.i("VoiceCapture", "Conversation closed; microphone and communication route released")
     }
