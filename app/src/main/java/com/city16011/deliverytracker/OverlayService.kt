@@ -1140,7 +1140,7 @@ class OverlayService : Service() {
         if (!voiceRingMode) {
             savedBallBackground = ball.background
             savedIdleSweepWasActive = idleBlueSweepActive
-            stopIdleBlueSweep()
+            // Hide the original marquee behind the ring drawable; keep its animator/tick running.
             val drawable = VoiceRingDrawable(dp(1).toFloat()).also {
                 voiceRingDrawable = it
                 it.voiceMode = true
@@ -1165,14 +1165,7 @@ class OverlayService : Service() {
             voiceRingMode = false
             ball.background = savedBallBackground ?: bubbleBlueBackground(false)
             savedBallBackground = null
-            if (savedIdleSweepWasActive) {
-                idleBlueSweepDrawable = ball.background as? IdlePurpleRedSweepDrawable
-                idleBlueSweepActive = idleBlueSweepDrawable != null
-                if (idleBlueSweepActive) {
-                    handler.removeCallbacks(idleBlueSweepTick)
-                    handler.post(idleBlueSweepTick)
-                }
-            }
+            // The hidden marquee never stopped, so restoring its background reveals its current phase.
             savedIdleSweepWasActive = false
             updateBallValues()
         }
