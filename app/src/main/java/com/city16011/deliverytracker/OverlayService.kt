@@ -906,7 +906,7 @@ class OverlayService : Service() {
                     normalized.all { p -> listOf("助手", "住手", "主手").any(p::contains) }
                 ) {
                     voiceRouteAwaitingTts = true
-                    speakAiMessage("在！我在，有什麼事？", continueConversation = true)
+                    speakAiMessage("我在。", continueConversation = true)
                 } else {
                     voiceRouteAwaitingTts = true
                     handleVoiceUtterance(utterance)
