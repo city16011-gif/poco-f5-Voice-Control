@@ -296,10 +296,16 @@ object ScreenshotOcrParser {
                                 enhancedBitmap.recycle()
                                 releaseBitmaps(cropped!!, originalBitmap)
 
-                                // 第三遍只針對小白單補位：重新讀取保留的原始截圖，
-                                // 擴大下方訂單卡片區域後再辨識；不另建訂單、不寫入手動現金金額。
-                                val needsBonusRecheck = bonusAmount == null
-                                val needsCashRecheck = !hasCash
+                                // 只有 OCR 已出現加成／現金的可疑文字線索，才啟動第三遍補位。
+                                // 一般無加成、非現金訂單保持安靜，不把「沒辨識到」當成「漏抓」。
+                                val combinedOcrText = raw + "\n" + extra
+                                val normalizedOcrText = combinedOcrText.replace(Regex("\\s+"), "")
+                                val hasBonusClue = normalizedOcrText.contains("基本報酬") &&
+                                    normalizedOcrText.contains("加成")
+                                val hasCashClue = Regex("""(?:現|金).{0,6}付(?:款)?|付(?:款)?.{0,6}(?:現|金)""")
+                                    .containsMatchIn(normalizedOcrText)
+                                val needsBonusRecheck = bonusAmount == null && hasBonusClue
+                                val needsCashRecheck = !hasCash && hasCashClue
                                 if (needsBonusRecheck || needsCashRecheck) {
                                     val checkingMessage = when {
                                         needsBonusRecheck && needsCashRecheck -> "加成和現金標記可能漏抓，正在補辨識"
