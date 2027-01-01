@@ -1005,6 +1005,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun startAutoScreenshotOcrService() {
+        getSharedPreferences("ai_background_guard", MODE_PRIVATE).edit()
+            .putBoolean("ocr_monitor_enabled", true)
+            .apply()
         val intent = Intent(this, AutoScreenshotOcrService::class.java)
         ContextCompat.startForegroundService(this, intent)
         Toast.makeText(this, "相簿新截圖監聽已啟動", Toast.LENGTH_LONG).show()
