@@ -248,11 +248,20 @@ class LocalAiEngine(
             OP_HIDE_FLOATING_BALL.any(command::startsWith) -> AssistantOperation.HIDE_FLOATING_BALL
             OP_APP_TO_BACKGROUND.any(command::startsWith) -> AssistantOperation.APP_TO_BACKGROUND
             OP_APP_TO_FOREGROUND.any(command::startsWith) -> AssistantOperation.APP_TO_FOREGROUND
-            OP_QUERY_COMPLETED_ORDERS.any(command::contains) -> AssistantOperation.QUERY_COMPLETED_ORDERS
+            (OP_QUERY_COMPLETED_ORDERS.any(command::contains) || isCompletedOrderQuery(command)) ->
+                AssistantOperation.QUERY_COMPLETED_ORDERS
             OP_QUERY_CASH_STATS.any(command::contains) -> AssistantOperation.QUERY_CASH_STATS
             OP_QUERY_TIRE_PRESSURE.any(command::contains) -> AssistantOperation.QUERY_TIRE_PRESSURE
             else -> null
         }
+    }
+
+    private fun isCompletedOrderQuery(command: String): Boolean {
+        if (command.contains("這單")) return true
+        val mentionsCompletedOrder = command.contains("完成單") || command.contains("完成訂單")
+        if (!mentionsCompletedOrder) return false
+        return listOf("查", "看", "列", "念", "讀", "第", "資料", "差額", "多少", "幾筆", "幾單", "有哪些")
+            .any(command::contains)
     }
 
     private fun isDirectedAtAssistant(text: String): Boolean {
