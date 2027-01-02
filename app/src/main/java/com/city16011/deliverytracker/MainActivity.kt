@@ -689,7 +689,16 @@ class MainActivity : AppCompatActivity() {
             .setTitle("外送助手｜全功能自檢")
             .setMessage(report)
             .setPositiveButton("重新自檢") { _, _ ->
-                startService(Intent(this, OverlayService::class.java).setAction(OverlayService.ACTION_RUN_SELF_DIAGNOSTIC))
+                runCatching {
+                    ContextCompat.startForegroundService(
+                        this,
+                        Intent(this, OverlayService::class.java)
+                            .setAction(OverlayService.ACTION_RUN_SELF_DIAGNOSTIC)
+                    )
+                }.onFailure { error ->
+                    Log.e("SelfDiagnostic", "Unable to restart self-diagnostic service", error)
+                    Toast.makeText(this, "自檢啟動失敗：SD01", Toast.LENGTH_LONG).show()
+                }
             }
             .setNegativeButton("關閉", null)
             .show()
