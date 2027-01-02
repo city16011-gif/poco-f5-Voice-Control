@@ -212,6 +212,9 @@ class LocalAiEngine(
             AssistantOperation.HIDE_FLOATING_BALL -> "收起懸浮球"
             AssistantOperation.APP_TO_BACKGROUND -> "APP 回到背景"
             AssistantOperation.APP_TO_FOREGROUND -> "開啟 APP"
+            AssistantOperation.QUERY_COMPLETED_ORDERS -> "完成訂單查詢"
+            AssistantOperation.QUERY_CASH_STATS -> "現金統計查詢"
+            AssistantOperation.QUERY_TIRE_PRESSURE -> "胎壓查詢"
         }
 
     private fun hasRecentActivityContext(): Boolean =
