@@ -828,7 +828,8 @@ class OverlayService : Service() {
     }
 
     private fun todayAllOrdersReply(): String {
-        val dayKey = todayKey()
+        val dayKey = SimpleDateFormat("yyyy-MM-dd", Locale.TAIWAN)
+            .format(java.util.Date(System.currentTimeMillis() - 4L * 60L * 60L * 1000L))
         val orders = store.getAllOrders().filter { order ->
             val timestamp = if (order.isCompleted && order.deliveredAtMs > 0L) {
                 order.deliveredAtMs
