@@ -36,6 +36,10 @@ enum class AssistantOperation {
 data class ParsedCashWriteRequest(val ordinal: Int?, val amount: Double?)
 data class CompletedOrderFollowUp(val date: String, val ordinal: Int)
 
+enum class ReportPeriod { TODAY, THIS_WEEK, LAST_WEEK, THIS_MONTH, BIWEEK }
+
+data class ParsedPeriodReportQuery(val period: ReportPeriod, val metric: ReportMetric)
+
 data class AssistantResponse(
     val intent: Intent,
     val message: String,
