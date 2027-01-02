@@ -556,6 +556,9 @@ class OverlayService : Service() {
             }
             voiceConversationActive = true; voiceSpeechDetected = false; voiceIdleDeadlineMs = 0L
             voiceRestartAttempts = 0
+            // 冷啟動或服務重建後，若前景麥克風資格尚未成功建立，
+            // 在使用者實際雙擊懸浮球時再補做一次升級，避免直接啟動辨識器後立刻被系統中止。
+            promoteMicrophoneForegroundIfEligible()
             startVoiceCapture(); return
         }
         val singleTap = Runnable { pendingIdleTap = null; setExpanded(!expanded) }
