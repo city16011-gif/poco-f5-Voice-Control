@@ -215,6 +215,7 @@ class LocalAiEngine(
             AssistantOperation.APP_TO_BACKGROUND -> "APP 回到背景"
             AssistantOperation.APP_TO_FOREGROUND -> "開啟 APP"
             AssistantOperation.QUERY_COMPLETED_ORDERS -> "完成訂單查詢"
+            AssistantOperation.QUERY_TODAY_ORDERS -> "今日全部訂單查詢"
             AssistantOperation.QUERY_CASH_STATS -> "現金統計查詢"
             AssistantOperation.QUERY_TIRE_PRESSURE -> "胎壓查詢"
             AssistantOperation.PREPARE_CASH_WRITE -> "現金資料填寫"
@@ -259,6 +260,7 @@ class LocalAiEngine(
             OP_HIDE_FLOATING_BALL.any(command::startsWith) -> AssistantOperation.HIDE_FLOATING_BALL
             OP_APP_TO_BACKGROUND.any(command::startsWith) -> AssistantOperation.APP_TO_BACKGROUND
             OP_APP_TO_FOREGROUND.any(command::startsWith) -> AssistantOperation.APP_TO_FOREGROUND
+            isTodayOrdersQuery(command) -> AssistantOperation.QUERY_TODAY_ORDERS
             (OP_QUERY_COMPLETED_ORDERS.any(command::contains) || isCompletedOrderQuery(command)) ->
                 AssistantOperation.QUERY_COMPLETED_ORDERS
             isCashWriteRequest(command, hasQuestionPunctuation = false) -> AssistantOperation.PREPARE_CASH_WRITE
@@ -270,6 +272,14 @@ class LocalAiEngine(
             isTimeMutationRequest(command) -> AssistantOperation.DENY_TIME_MUTATION
             else -> null
         }
+    }
+
+    private fun isTodayOrdersQuery(command: String): Boolean {
+        val hasToday = listOf("今天", "今日", "今天的", "今日的").any(command::contains)
+        if (!hasToday) return false
+        if (listOf("完成幾單", "完成幾筆", "今天完成", "今日完成").any(command::contains)) return false
+        return listOf("所有訂單", "全部訂單", "所有單", "全部單", "今天訂單", "今日訂單", "今天的訂單", "今日的訂單")
+            .any(command::contains)
     }
 
     private fun isCompletedOrderQuery(command: String): Boolean {
