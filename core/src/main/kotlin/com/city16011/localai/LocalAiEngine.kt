@@ -119,12 +119,12 @@ class LocalAiEngine(
                 OrderDetailField.BONUS
             listOf("公里", "里程", "距離").any(value::contains) ->
                 OrderDetailField.DISTANCE
-            listOf("分鐘", "工時", "服務時間", "耗時", "時間").any(value::contains) ->
-                OrderDetailField.MINUTES
             listOf("送達時間", "完成時間").any(value::contains) ->
                 OrderDetailField.DELIVERED_TIME
             listOf("接單時間", "開始時間").any(value::contains) ->
                 OrderDetailField.START_TIME
+            listOf("分鐘", "工時", "服務時間", "耗時", "時間").any(value::contains) ->
+                OrderDetailField.MINUTES
             listOf("日期", "哪一天").any(value::contains) ->
                 OrderDetailField.DATE
             listOf("店家", "店名", "餐廳").any(value::contains) ->
