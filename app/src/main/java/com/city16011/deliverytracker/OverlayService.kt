@@ -897,6 +897,106 @@ class OverlayService : Service() {
             "筆，已完成" + completedCount + "筆。" + details.joinToString("。")
     }
 
+    /** Read a requested field from the retained order history; never assumes "today". */
+    private fun orderDetailsReply(question: String): String {
+        val now = System.currentTimeMillis()
+        val dateKey = voiceAssistantCore?.parseCompletedDate(question, now)
+        val allOrders = store.getAllOrders().sortedByDescending { order ->
+            order.deliveredAtMs.takeIf { order.isCompleted && it > 0L } ?: order.createdAtMs
+        }
+        if (allOrders.isEmpty()) return "目前沒有可查詢的訂單資料。"
+
+        val scopedOrders = if (dateKey == null) {
+            allOrders
+        } else {
+            allOrders.filter { order ->
+                val timestamp = order.deliveredAtMs.takeIf { order.isCompleted && it > 0L } ?: order.createdAtMs
+                SimpleDateFormat("yyyy-MM-dd", Locale.TAIWAN)
+                    .format(java.util.Date(timestamp - 4L * 60L * 60L * 1000L)) == dateKey
+            }
+        }
+        if (scopedOrders.isEmpty()) return "這個日期沒有可查詢的訂單資料。"
+
+        val ordinal = voiceAssistantCore?.parseOrderOrdinal(question)
+        val allRequested = listOf("每一筆", "每筆", "所有訂單", "全部訂單", "所有單", "全部單")
+            .any(question.replace(" ", "")::contains)
+        val prefs = getSharedPreferences("voice_order_detail_selection", MODE_PRIVATE)
+        val selectedOrder = when {
+            ordinal != null -> scopedOrders.getOrNull(ordinal - 1)
+                ?: return "目前這個範圍只有${scopedOrders.size}筆訂單，找不到第${ordinal}筆。"
+            !allRequested && dateKey == null && prefs.getString("order_id", null) != null ->
+                allOrders.firstOrNull { it.orderId == prefs.getString("order_id", null) }
+            else -> null
+        }
+        if (ordinal != null && selectedOrder != null) {
+            prefs.edit().putString("order_id", selectedOrder.orderId).apply()
+        } else if (allRequested) {
+            prefs.edit().remove("order_id").apply()
+        }
+
+        val field = voiceAssistantCore?.parseOrderDetailField(question)
+        if (field == null && selectedOrder == null) {
+            return "你要查訂單裡的哪個項目？可以查金額、公里、分鐘、現金、加成、差額、店家或時間。"
+        }
+        val targets = selectedOrder?.let(::listOf) ?: scopedOrders
+        if (selectedOrder == null && targets.size > 20) {
+            return "目前符合${targets.size}筆訂單。你可以指定日期或第幾筆，我就只查你要的欄位，避免一次唸太長。"
+        }
+
+        fun dateText(timestamp: Long): String =
+            if (timestamp > 0L) SimpleDateFormat("yyyy/MM/dd", Locale.TAIWAN).format(java.util.Date(timestamp - 4L * 60L * 60L * 1000L))
+            else "未記錄"
+        fun timeText(timestamp: Long): String =
+            if (timestamp > 0L) SimpleDateFormat("HH:mm", Locale.TAIWAN).format(java.util.Date(timestamp))
+            else "未記錄"
+        fun minutesText(order: DeliveryOrder): String {
+            val stored = order.ocrMinutes?.takeIf { it > 0.0 }
+            val end = order.deliveredAtMs.takeIf { it > 0L } ?: now
+            val start = order.timerStartedAtMs.takeIf { it > 0L } ?: order.createdAtMs
+            val minutes = stored ?: ((end - start).coerceAtLeast(0L) / 60000.0)
+            return String.format(Locale.TAIWAN, "%.0f", minutes)
+        }
+        fun valueFor(order: DeliveryOrder, index: Int): String {
+            val label = "第${index + 1}筆"
+            val payment = when {
+                order.cashCollected > 0.0 -> "現金已收${formatMoney(order.cashCollected)}元"
+                order.hasCashPayment -> "現金待補登"
+                else -> "非現金／未標示現金"
+            }
+            val status = if (order.isCompleted) "已完成" else "進行中"
+            val date = order.deliveredAtMs.takeIf { order.isCompleted && it > 0L } ?: order.createdAtMs
+            val detail = when (field ?: com.city16011.localai.OrderDetailField.FULL) {
+                com.city16011.localai.OrderDetailField.FARE -> "金額${formatMoney(order.fare)}元"
+                com.city16011.localai.OrderDetailField.NET_INCOME -> "淨收入${formatMoney(order.fare - order.cashCollected)}元"
+                com.city16011.localai.OrderDetailField.DISTANCE -> "${String.format(Locale.TAIWAN, "%.1f", order.distanceKm)}公里"
+                com.city16011.localai.OrderDetailField.MINUTES -> "${minutesText(order)}分鐘"
+                com.city16011.localai.OrderDetailField.CASH -> payment
+                com.city16011.localai.OrderDetailField.BONUS -> order.bonusAmount?.let { "加成${formatMoney(it)}元" } ?: "加成未記錄"
+                com.city16011.localai.OrderDetailField.LAW_DIFF -> order.lawDiffAmount?.let { "專法差額${formatMoney(it)}元" } ?: "專法差額未留存"
+                com.city16011.localai.OrderDetailField.STORE -> order.storeName.ifBlank { "店家未辨識" }
+                com.city16011.localai.OrderDetailField.STATUS -> status
+                com.city16011.localai.OrderDetailField.DATE -> dateText(date)
+                com.city16011.localai.OrderDetailField.START_TIME -> timeText(order.createdAtMs)
+                com.city16011.localai.OrderDetailField.DELIVERED_TIME -> timeText(order.deliveredAtMs)
+                com.city16011.localai.OrderDetailField.PAYMENT -> payment
+                com.city16011.localai.OrderDetailField.FULL -> {
+                    "${order.storeName.ifBlank { "店家未辨識" }}，金額${formatMoney(order.fare)}元，${payment}，" +
+                        "${String.format(Locale.TAIWAN, "%.1f", order.distanceKm)}公里，${minutesText(order)}分鐘，" +
+                        "${order.bonusAmount?.let { "加成${formatMoney(it)}元" } ?: "加成未記錄"}，${status}，" +
+                        "接單${timeText(order.createdAtMs)}，送達${timeText(order.deliveredAtMs)}，" +
+                        "${order.lawDiffAmount?.let { "專法差額${formatMoney(it)}元" } ?: "專法差額未留存"}"
+                }
+            }
+            return "${label}，${detail}"
+        }
+
+        if (selectedOrder != null) {
+            val index = scopedOrders.indexOfFirst { it.orderId == selectedOrder.orderId }.takeIf { it >= 0 } ?: allOrders.indexOf(selectedOrder)
+            return valueFor(selectedOrder, index.coerceAtLeast(0)) + "。"
+        }
+        return "共${targets.size}筆，" + targets.mapIndexed(::valueFor).joinToString("；") + "。"
+    }
+
     private fun completedOrderReply(question: String, dateOverride: String? = null): String {
         val prefs = getSharedPreferences("voice_completed_selection", MODE_PRIVATE)
         val date = dateOverride ?: voiceAssistantCore?.parseCompletedDate(question, System.currentTimeMillis()) ?: prefs.getString("date", null) ?: SimpleDateFormat(
@@ -1275,6 +1375,10 @@ class OverlayService : Service() {
             }
             com.city16011.localai.AssistantOperation.QUERY_TODAY_ORDERS -> {
                 speakAiMessage(todayAllOrdersReply(), continueConversation = true)
+                return true
+            }
+            com.city16011.localai.AssistantOperation.QUERY_ORDER_DETAILS -> {
+                speakAiMessage(orderDetailsReply(utterance), continueConversation = true)
                 return true
             }
             com.city16011.localai.AssistantOperation.QUERY_ACTIVE_ORDERS -> {
