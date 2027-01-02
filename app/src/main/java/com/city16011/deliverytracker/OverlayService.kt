@@ -955,7 +955,7 @@ class OverlayService : Service() {
                 }
                 val status = when (item.status) {
                     com.city16011.localai.DiagnosticStatus.PASS -> "正常"
-                    com.city16011.localai.DiagnosticStatus.WARN -> "待確認"
+                    com.city16011.localai.DiagnosticStatus.WARN -> "待實機驗證"
                     com.city16011.localai.DiagnosticStatus.FAIL -> "故障"
                 }
                 results += "$code 核心${item.message}：$status"
