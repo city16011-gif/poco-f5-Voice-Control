@@ -1022,12 +1022,12 @@ class OverlayService : Service() {
         val pending = results.count { it.contains("：待實機驗證") }
         val passed = results.size - failed - pending
         val heading = "全系統自檢完成。正常${passed}項，故障${failed}項，待實機驗證${pending}項。"
-        return heading + results.joinToString("\\n")
+        return heading + results.joinToString("\n")
     }
 
     private fun runFullSelfDiagnostic(openPage: Boolean) {
         val report = fullSelfDiagnosticReply()
-        val summary = report.substringBefore("\\n")
+        val summary = report.substringBefore("\n")
         getSharedPreferences("app_self_diagnostic", MODE_PRIVATE).edit()
             .putString("latest_report", report)
             .putString("latest_summary", summary)
