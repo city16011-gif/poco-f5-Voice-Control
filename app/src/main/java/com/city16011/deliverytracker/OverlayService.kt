@@ -731,22 +731,22 @@ class OverlayService : Service() {
 
         return when {
             question.contains("差額") || question.contains("專法") ->
-                periodName + "專法差額" + formatMoney(diff) + "元。"
-            question.contains("現金") -> periodName + "收取現金" + formatMoney(cash) + "元。"
+                "今天" + "專法差額" + formatMoney(diff) + "元。"
+            question.contains("現金") -> periodName + "收了" + formatMoney(cash) + "元現金。"
             question.contains("加成") || question.contains("獎勵") || question.contains("小費") ->
-                periodName + "加成收入" + formatMoney(bonus) + "元。"
+                periodName + "加成、小費和獎勵總共" + formatMoney(bonus) + "元。"
             question.contains("每公里") || question.contains("公里") || question.contains("18") ->
-                periodName + "平均每公里" + String.format(Locale.TAIWAN, "%.1f", perKm) + "元，" +
-                    if (perKm >= threshold) "達標。" else "未達標。"
+                periodName + "平均一公里" + String.format(Locale.TAIWAN, "%.1f", perKm) + "元，" +
+                    if (perKm >= threshold) "有達到目標。" else "還沒達到目標。"
             question.contains("分鐘") || question.contains("時間") || question.contains("多久") ->
-                periodName + "接單時間約" + minutes + "分鐘。"
+                periodName + "累計接單時間大約" + minutes + "分鐘。"
             question.contains("幾單") || question.contains("幾筆") || question.contains("單數") || question.contains("接單") ->
-                periodName + "完成" + orderCount + "單。"
+                periodName + "目前完成" + orderCount + "單。"
             question.contains("完成收入") || question.contains("跑單收入") ->
-                periodName + "完成收入" + formatMoney(grossFare) + "元。"
+                periodName + "跑單總金額是" + formatMoney(grossFare) + "元。"
             question.contains("收入") || question.contains("賺") || question.contains("多少錢") ->
-                periodName + "總收入" + formatMoney(income) + "元。"
-            else -> periodName + orderCount + "單，收入" + formatMoney(grossFare) + "元。"
+                periodName + "目前收入是" + formatMoney(income) + "元。"
+            else -> periodName + "完成" + orderCount + "單，總金額" + formatMoney(grossFare) + "元。"
         }
     }
 
@@ -781,7 +781,7 @@ class OverlayService : Service() {
             "yyyy-MM-dd", Locale.TAIWAN
         ).format(java.util.Date(System.currentTimeMillis() - 4L * 60L * 60L * 1000L))
         val dayOrders = store.getCompletedOrdersByDate(date)
-        if (dayOrders.isEmpty()) return "完成頁目前沒有這一天的完成訂單。"
+        if (dayOrders.isEmpty()) return "這天還沒有完成的訂單耶。"
 
         val ordinal = extractCashOrdinal(question)
         val selectedId = prefs.getString("order_id", "").orEmpty()
@@ -792,7 +792,7 @@ class OverlayService : Service() {
             else -> 0
         }
         val order = dayOrders.getOrNull(index)
-            ?: return "完成頁沒有第${ordinal ?: index + 1}筆訂單。"
+            ?: return "我這邊找不到第${ordinal ?: index + 1}筆訂單。"
         val completedAt = order.deliveredAtMs.takeIf { it > 0L } ?: order.createdAtMs
         val dateLabel = SimpleDateFormat("yyyy/MM/dd", Locale.TAIWAN)
             .format(java.util.Date(completedAt - 4L * 60L * 60L * 1000L))
@@ -810,7 +810,7 @@ class OverlayService : Service() {
         return if (question.contains("差額") || question.contains("專法")) {
             "${label}，本單補差額${diffText}。"
         } else {
-            "${label}，${order.storeName}，資費${formatMoney(order.fare)}元，${paymentText}，接單時間${startText}，完成時間${endText}，距離${String.format(Locale.TAIWAN, "%.1f", order.distanceKm)}公里，補差額${diffText}。"
+            "${label}這筆是${order.storeName}，金額${formatMoney(order.fare)}元，${paymentText}，接單時間${startText}，送達時間${endText}，跑了${String.format(Locale.TAIWAN, "%.1f", order.distanceKm)}公里，專法補差額${diffText}。"
         }
     }
 
@@ -855,9 +855,9 @@ class OverlayService : Service() {
             )
         }.getOrDefault(date)
         return if (orders.isEmpty()) {
-            "${label}沒有完成訂單。"
+            "${label}目前沒有完成的訂單喔。"
         } else {
-            "${label}共完成${orders.size}單，你要看第幾筆？"
+            "${label}總共完成${orders.size}單。你想聽哪一筆？"
         }
     }
 
@@ -937,7 +937,7 @@ class OverlayService : Service() {
             val isCancel = confirmationText == "取消" || confirmationText == "取消操作"
             if (isCancel) {
                 clearPendingCashWrite()
-                speakAiMessage("已取消，沒有寫入。", continueConversation = true)
+                speakAiMessage("好，取消了，資料沒有改動。", continueConversation = true)
                 return
             }
             if (isConfirm) {
@@ -965,7 +965,7 @@ class OverlayService : Service() {
                         when (pendingOrder.action) {
                             PendingOrderAction.MARK_PICKED_UP -> {
                                 if (order.pickedUpAtMs > 0L) {
-                                    speakAiMessage("這筆訂單已經標記取餐，不需要修改。", continueConversation = true)
+                                    speakAiMessage("這筆已經標記取餐了，不用再改喔。", continueConversation = true)
                                 } else {
                                     store.markPickedUp(order.orderId)
                                     lastSignature = ""
@@ -993,7 +993,7 @@ class OverlayService : Service() {
                 }
                 return
             }
-            speakAiMessage("操作尚未執行，請說確認或取消。", continueConversation = true)
+            speakAiMessage("我先不動資料喔。你說『確認』我才會執行，或說『取消』就好。", continueConversation = true)
             return
         }
         if (pendingBackupDestination) {
@@ -1010,14 +1010,14 @@ class OverlayService : Service() {
                     pendingBackupDestination = false
                     runVoiceBackup(uploadToCloud = false)
                 }
-                else -> speakAiMessage("請說雲端或本機，也可以說取消。", continueConversation = true)
+                else -> speakAiMessage("你跟我說要存雲端還是手機，也可以直接說取消。", continueConversation = true)
             }
             return
         }
 
         if (text.contains("備份") && !text.contains("還原")) {
             pendingBackupDestination = true
-            speakAiMessage("要備份到雲端還是本機？", continueConversation = true)
+            speakAiMessage("這次要備份到雲端，還是存在手機裡？", continueConversation = true)
             return
         }
         if (text.contains("胎壓")) {
@@ -1087,7 +1087,7 @@ class OverlayService : Service() {
         if (orderAction != null) {
             val activeOrders = store.getActiveOrders()
             if (activeOrders.isEmpty()) {
-                speakAiMessage("目前沒有可操作的進行中訂單。", continueConversation = true)
+                speakAiMessage("現在沒有正在處理中的訂單喔。", continueConversation = true)
                 return
             }
             val ordinal = extractCashOrdinal(text)
@@ -1097,12 +1097,12 @@ class OverlayService : Service() {
                 else -> -1
             }
             if (index < 0) {
-                speakAiMessage("目前有" + activeOrders.size + "筆進行中訂單，請指定第幾筆。", continueConversation = true)
+                speakAiMessage("現在有" + activeOrders.size + "筆訂單，你要處理第幾筆？", continueConversation = true)
                 return
             }
             val order = activeOrders.getOrNull(index)
             if (order == null) {
-                speakAiMessage("目前沒有第" + (ordinal ?: index + 1) + "筆進行中訂單。", continueConversation = true)
+                speakAiMessage("我找不到第" + (ordinal ?: index + 1) + "筆正在處理的訂單。", continueConversation = true)
                 return
             }
             if (orderAction == PendingOrderAction.MARK_PICKED_UP && order.pickedUpAtMs > 0L) {
@@ -1113,11 +1113,11 @@ class OverlayService : Service() {
             handler.removeCallbacks(pendingCashTimeout)
             handler.postDelayed(pendingCashTimeout, 10_000L)
             val prompt = when (orderAction) {
-                PendingOrderAction.MARK_PICKED_UP -> "要將第" + (index + 1) + "筆標記為已取餐，確認嗎？"
-                PendingOrderAction.MARK_DELIVERED -> "要將第" + (index + 1) + "筆完成並結算，確認嗎？"
-                PendingOrderAction.CANCEL -> "要取消第" + (index + 1) + "筆訂單並移除該單截圖，確認嗎？"
+                PendingOrderAction.MARK_PICKED_UP -> "要把第" + (index + 1) + "筆標成已取餐嗎？"
+                PendingOrderAction.MARK_DELIVERED -> "要把第" + (index + 1) + "筆標記完成並結算嗎？"
+                PendingOrderAction.CANCEL -> "確定要取消第" + (index + 1) + "筆訂單嗎？這筆的截圖也會一起移除喔。"
             }
-            speakAiMessage(prompt + "請說確認或取消。", continueConversation = true)
+            speakAiMessage(prompt + "你說『確認』我就執行，說『取消』就不動。", continueConversation = true)
             return
         }
 
@@ -1134,13 +1134,13 @@ class OverlayService : Service() {
         if (amount != null) {
             val cashOrders = store.getActiveOrders().filter { it.hasCashPayment || it.cashCollected > 0.0 }
             if (cashOrders.isEmpty()) {
-                speakAiMessage("目前沒有待填寫的現金單。", continueConversation = true)
+                speakAiMessage("現在沒有需要補填現金的訂單喔。", continueConversation = true)
                 return
             }
             val ordinal = extractCashOrdinal(text)
             val index = when { ordinal != null -> ordinal - 1; cashOrders.size == 1 -> 0; else -> -1 }
             if (index < 0) {
-                speakAiMessage("目前有" + cashOrders.size + "筆現金單，請指定第一筆、第二筆或第N筆，再說金額。", continueConversation = true)
+                speakAiMessage("現在有" + cashOrders.size + "筆現金單。你要填第幾筆、金額是多少？", continueConversation = true)
                 return
             }
             val order = cashOrders.getOrNull(index)
@@ -1149,13 +1149,13 @@ class OverlayService : Service() {
                 return
             }
             if (order.cashCollected > 0.0) {
-                speakAiMessage("這筆已有手動現金資料，為避免覆蓋，沒有修改。", continueConversation = true)
+                speakAiMessage("這筆已經填過現金了，我先不覆蓋，避免把原本資料弄掉。", continueConversation = true)
                 return
             }
             clearPendingCashWrite()
             pendingCashWrite = PendingCashWrite(order.orderId, amount, index + 1, System.currentTimeMillis())
             handler.postDelayed(pendingCashTimeout, 10_000L)
-            speakAiMessage("第" + (index + 1) + "筆現金單，金額" + formatMoney(amount) + "元。請說確認或取消。", continueConversation = true)
+            speakAiMessage("第" + (index + 1) + "筆現金單，要填" + formatMoney(amount) + "元，這樣對嗎？說『確認』才會寫入。", continueConversation = true)
             return
         }
         speakAiMessage("這個沒設定。", continueConversation = true)
