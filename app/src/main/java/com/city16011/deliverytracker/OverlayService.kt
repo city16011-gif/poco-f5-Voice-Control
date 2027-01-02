@@ -1148,9 +1148,12 @@ class OverlayService : Service() {
     private fun reportVoiceDiagnostic(code: String, detail: String, error: Throwable? = null) {
         val message = "語音診斷 $code：$detail"
         if (error == null) Log.e("VoiceCapture", message) else Log.e("VoiceCapture", message, error)
-        val errorCode = Regex("E=\\d+").find(detail)?.value
-        val visibleMessage = if (errorCode != null) "$code $errorCode" else code
-        android.widget.Toast.makeText(applicationContext, visibleMessage, android.widget.Toast.LENGTH_LONG).show()
+        // Keep normal interaction and ready-state diagnostics silent; only surface failures.
+        if (code !in setOf("V00", "V01", "V08")) {
+            val errorCode = Regex("E=\\d+").find(detail)?.value
+            val visibleMessage = if (errorCode != null) "$code $errorCode" else code
+            android.widget.Toast.makeText(applicationContext, visibleMessage, android.widget.Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun startVoiceCapture(keepAudioRoute: Boolean = false, resetIdleTimeout: Boolean = true) {
