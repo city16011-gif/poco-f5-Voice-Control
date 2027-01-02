@@ -10,8 +10,9 @@ import kotlin.test.assertTrue
 class LocalAiEngineTest {
     @Test
     fun recognizesStatsPageNavigationPhrases() {
+        val engine = LocalAiEngine()
         listOf("看統計", "打開統計頁", "我要看統計頁", "進入統計頁").forEach { phrase ->
-            assertEquals(AssistantOperation.SHOW_REPORT, engine.interpret(phrase).operation)
+            assertEquals(AssistantOperation.SHOW_REPORT, engine.process(phrase).operation)
         }
     }
 
