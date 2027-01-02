@@ -81,8 +81,8 @@ internal class VoiceAssistantCore {
                 requiredCapabilities = setOf("app-navigation"),
                 requiredPermissions = setOf("app-page-navigation"),
                 triggerPhrases = setOf(
-                    "看主頁", "回到主頁", "看統計", "統計頁", "看完成頁",
-                    "看完成單", "看設定", "設定頁", "查看自檢結果", "顯示懸浮球", "收起懸浮球",
+                    "看主頁", "回到主頁", "看統計", "統計頁", "看完成頁", "打開完成頁", "開啟完成頁", "進入完成頁",
+                    "打開完成單頁", "開啟完成單頁", "完成紀錄頁", "看完成單", "看設定", "設定頁", "查看自檢結果", "顯示懸浮球", "收起懸浮球",
                     "回到桌面", "打開外送助手"
                 )
             )
