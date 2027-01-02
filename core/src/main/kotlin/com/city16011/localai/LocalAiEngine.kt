@@ -90,7 +90,8 @@ class LocalAiEngine(
         val commandText = value.removePrefix("助手").removePrefix("請")
         val isPoliteActionRequest = POLITE_ACTION_PREFIXES.any(value::startsWith) &&
             resolveOperation(value) != null
-        if (isPoliteActionRequest ||
+        if (isCashWriteRequest(value, hasQuestionPunctuation) ||
+            isPoliteActionRequest ||
             (!hasQuestionPunctuation && !value.endsWith("嗎") &&
                 APP_OPERATION_REQUESTS.any { phrase -> commandText.startsWith(phrase) })
         ) {
@@ -215,6 +216,7 @@ class LocalAiEngine(
             AssistantOperation.QUERY_COMPLETED_ORDERS -> "完成訂單查詢"
             AssistantOperation.QUERY_CASH_STATS -> "現金統計查詢"
             AssistantOperation.QUERY_TIRE_PRESSURE -> "胎壓查詢"
+            AssistantOperation.PREPARE_CASH_WRITE -> "現金資料填寫"
         }
 
     private fun hasRecentActivityContext(): Boolean =
@@ -255,6 +257,7 @@ class LocalAiEngine(
                 AssistantOperation.QUERY_COMPLETED_ORDERS
             OP_QUERY_CASH_STATS.any(command::contains) -> AssistantOperation.QUERY_CASH_STATS
             isTirePressureQuery(command) -> AssistantOperation.QUERY_TIRE_PRESSURE
+            isCashWriteRequest(command, hasQuestionPunctuation = false) -> AssistantOperation.PREPARE_CASH_WRITE
             else -> null
         }
     }
@@ -265,6 +268,11 @@ class LocalAiEngine(
         if (!mentionsCompletedOrder) return false
         return listOf("查", "看", "列", "念", "讀", "第", "資料", "差額", "多少", "幾筆", "幾單", "有哪些")
             .any(command::contains)
+    }
+
+    private fun isCashWriteRequest(command: String, hasQuestionPunctuation: Boolean): Boolean {
+        if (!command.contains("現金") || hasQuestionPunctuation || command.endsWith("嗎")) return false
+        return listOf("填", "補", "輸入", "登記", "記錄").any(command::contains)
     }
 
     private fun isTirePressureQuery(command: String): Boolean {
