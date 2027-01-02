@@ -29,6 +29,7 @@ internal class VoiceAssistantCore {
                 version = 1,
                 description = "填寫指定現金訂單金額",
                 requiredCapabilities = setOf("cash-write"),
+                requiredPermissions = setOf("cash-write-confirmation"),
                 hasSideEffects = true,
                 requiresExplicitConfirmation = true,
                 triggerPhrases = setOf("填現金", "補填現金", "現金單填", "現金填", "填入現金", "輸入現金", "登記現金", "填第", "補第")
@@ -49,8 +50,9 @@ internal class VoiceAssistantCore {
                 }
             )
         ),
-        capabilities = setOf("offline-conversation", "delivery-read-query", "app-navigation", "cash-write"),
+        capabilities = APP_GRANTED_CAPABILITIES,
         skillRegistry = registry,
+        grantedPermissions = APP_GRANTED_PERMISSIONS,
         actionSafetyGate = ActionSafetyGate()
     )
 
@@ -129,4 +131,23 @@ internal class VoiceAssistantCore {
 
     private fun cashTarget(orderId: String, ordinal: Int, amount: Double): String =
         "${orderId}|${ordinal}|${java.lang.Double.toString(amount)}"
+
+    private companion object {
+        // Existing user-approved scope: read app data, monitor available app data,
+        // navigate app pages, and write cash only after exact-target confirmation.
+        // Page-control, order-status mutation, and voice-backup grants are intentionally absent.
+        val APP_GRANTED_CAPABILITIES = setOf(
+            "offline-conversation",
+            "delivery-read-query",
+            "delivery-monitoring",
+            "app-navigation",
+            "cash-write"
+        )
+        val APP_GRANTED_PERMISSIONS = setOf(
+            "app-data-read",
+            "app-data-monitor",
+            "app-page-navigation",
+            "cash-write-confirmation"
+        )
+    }
 }
