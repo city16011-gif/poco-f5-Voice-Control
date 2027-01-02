@@ -384,6 +384,18 @@ class LocalAiEngine(
             .any(command::contains)
     }
 
+    fun parseReportPeriod(input: String): ReportPeriod? {
+        val command = normalize(input)
+        if (!isPeriodReportQuery(command)) return null
+        return when {
+            command.contains("上週") || command.contains("上周") -> ReportPeriod.LAST_WEEK
+            listOf("雙週", "雙周", "兩週", "兩周").any(command::contains) -> ReportPeriod.BIWEEK
+            command.contains("本月") -> ReportPeriod.THIS_MONTH
+            command.contains("本週") || command.contains("本周") -> ReportPeriod.THIS_WEEK
+            else -> ReportPeriod.TODAY
+        }
+    }
+
     private fun isPeriodReportQuery(command: String): Boolean {
         val hasPeriod = listOf("本週", "本周", "上週", "上周", "本月", "雙週", "雙周", "兩週", "兩周")
             .any(command::contains)
