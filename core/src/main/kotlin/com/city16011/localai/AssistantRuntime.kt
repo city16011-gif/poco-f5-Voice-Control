@@ -18,6 +18,8 @@ class AssistantRuntime(
     private var started = false
     private var lastReport: DiagnosticReport? = null
     private var activeSessionId: String? = null
+    private var pendingCompletedDate: String? = null
+    private var pendingCompletedDateAtMs: Long = 0L
 
     fun start(): DiagnosticReport = runDiagnostics()
 
@@ -148,6 +150,27 @@ class AssistantRuntime(
         return reportQueryParser.parse(text, nowEpochMs)
     }
 
+    fun rememberCompletedDate(date: String, nowEpochMs: Long = System.currentTimeMillis()) {
+        check(started) { "Assistant runtime is not ready." }
+        pendingCompletedDate = date
+        pendingCompletedDateAtMs = nowEpochMs
+    }
+
+    fun resolveCompletedOrderFollowUp(text: String, nowEpochMs: Long = System.currentTimeMillis()): CompletedOrderFollowUp? {
+        check(started) { "Assistant runtime is not ready." }
+        val date = pendingCompletedDate
+        if (date == null) return null
+        if (nowEpochMs - pendingCompletedDateAtMs > 30_000L) {
+            pendingCompletedDate = null
+            pendingCompletedDateAtMs = 0L
+            return null
+        }
+        val ordinal = engine.parseOrderOrdinal(text) ?: return null
+        pendingCompletedDate = null
+        pendingCompletedDateAtMs = 0L
+        return CompletedOrderFollowUp(date, ordinal)
+    }
+
     fun parseCashWriteRequest(text: String): ParsedCashWriteRequest {
         check(started) { "Assistant runtime is not ready." }
         return engine.parseCashWriteRequest(text)
@@ -177,6 +200,8 @@ class AssistantRuntime(
         engine.clearSession()
         conversationState.clear()
         reportQueryParser.clearContext()
+        pendingCompletedDate = null
+        pendingCompletedDateAtMs = 0L
         actionSafetyGate.cancel()
         activeSessionId = null
     }
