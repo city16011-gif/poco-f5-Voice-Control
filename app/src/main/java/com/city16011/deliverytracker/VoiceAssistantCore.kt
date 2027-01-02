@@ -235,6 +235,30 @@ internal class VoiceAssistantCore {
                             else "核心路由測試失敗：" + (failed.joinToString("、").ifBlank { "日常聊天誤判" }),
                         remediationHint = "檢查 LocalAiEngine 意圖分類及 APP 操作合約。"
                     )
+                },
+                DiagnosticCheck {
+                    val expectedSkills = mapOf(
+                        "看統計" to "app_navigation",
+                        "查看目前進行中訂單" to "delivery_read_query",
+                        "開始監聽截圖" to "app_home_controls",
+                        "設定專法參數" to "app_settings_controls",
+                        "填第2筆現金300" to "cash_write"
+                    )
+                    val failed = expectedSkills.filter { (phrase, expectedId) ->
+                        registry.matchForText(phrase, APP_GRANTED_CAPABILITIES, APP_GRANTED_PERMISSIONS)
+                            .skill?.id != expectedId
+                    }.keys
+                    val restrictedBackupUnavailable = registry.matchForText(
+                        "幫我備份", APP_GRANTED_CAPABILITIES, APP_GRANTED_PERMISSIONS
+                    ).skill == null
+                    val passed = failed.isEmpty() && restrictedBackupUnavailable
+                    DiagnosticItem(
+                        id = "local_ai_skill_registry",
+                        status = if (passed) DiagnosticStatus.PASS else DiagnosticStatus.FAIL,
+                        message = if (passed) "語音技能、能力與權限對應正常，限制操作未開放"
+                            else "技能接線失敗：" + failed.joinToString("、"),
+                        remediationHint = "檢查 SkillRegistry 觸發詞、能力與權限集合，避免技能重疊或越權。"
+                    )
                 }
             )
         ),
