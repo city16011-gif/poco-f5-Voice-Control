@@ -60,7 +60,7 @@ internal class VoiceAssistantCore {
                 requiredPermissions = setOf("app-page-navigation"),
                 triggerPhrases = setOf(
                     "看主頁", "回到主頁", "看統計", "統計頁", "看完成頁",
-                    "看完成單", "看設定", "設定頁", "顯示懸浮球", "收起懸浮球",
+                    "看完成單", "看設定", "設定頁", "查看自檢結果", "顯示懸浮球", "收起懸浮球",
                     "回到桌面", "打開外送助手"
                 )
             )
@@ -203,6 +203,7 @@ internal class VoiceAssistantCore {
                         "顯示懸浮球" to com.city16011.localai.AssistantOperation.SHOW_FLOATING_BALL,
                         "收起懸浮球" to com.city16011.localai.AssistantOperation.HIDE_FLOATING_BALL,
                         "打開外送助手" to com.city16011.localai.AssistantOperation.APP_TO_FOREGROUND,
+                        "查看自檢結果" to com.city16011.localai.AssistantOperation.SHOW_DIAGNOSTIC_REPORT,
                         "開始監聽截圖" to com.city16011.localai.AssistantOperation.START_SCREENSHOT_MONITOR,
                         "重新讀取截圖" to com.city16011.localai.AssistantOperation.RELOAD_LATEST_SCREENSHOT,
                         "切到外送模式" to com.city16011.localai.AssistantOperation.SET_DELIVERY_MODE,
