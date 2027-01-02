@@ -142,10 +142,11 @@ class MainActivity : AppCompatActivity() {
     private val knownActiveOrderIds = mutableSetOf<String>()
     private val startupSelfCheckHandler = Handler(Looper.getMainLooper())
     private var startupSelfCheckDone = false
+    private var startupSelfCheckSnapshot: StartupSelfCheck.Snapshot? = null
     private val startupSelfCheckRunnable = Runnable {
         if (!isFinishing && !isDestroyed && !startupSelfCheckDone) {
             startupSelfCheckDone = true
-            StartupSelfCheck.run(this)
+            StartupSelfCheck.run(this, startupSelfCheckSnapshot)
         }
     }
     private val homeModeHandler = Handler(Looper.getMainLooper())
