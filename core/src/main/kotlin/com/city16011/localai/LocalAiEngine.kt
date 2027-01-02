@@ -254,7 +254,7 @@ class LocalAiEngine(
             (OP_QUERY_COMPLETED_ORDERS.any(command::contains) || isCompletedOrderQuery(command)) ->
                 AssistantOperation.QUERY_COMPLETED_ORDERS
             OP_QUERY_CASH_STATS.any(command::contains) -> AssistantOperation.QUERY_CASH_STATS
-            OP_QUERY_TIRE_PRESSURE.any(command::contains) -> AssistantOperation.QUERY_TIRE_PRESSURE
+            isTirePressureQuery(command) -> AssistantOperation.QUERY_TIRE_PRESSURE
             else -> null
         }
     }
@@ -264,6 +264,12 @@ class LocalAiEngine(
         val mentionsCompletedOrder = command.contains("完成單") || command.contains("完成訂單")
         if (!mentionsCompletedOrder) return false
         return listOf("查", "看", "列", "念", "讀", "第", "資料", "差額", "多少", "幾筆", "幾單", "有哪些")
+            .any(command::contains)
+    }
+
+    private fun isTirePressureQuery(command: String): Boolean {
+        if (!command.contains("胎壓")) return false
+        return listOf("多少", "查", "看", "狀態", "數值", "前輪", "後輪", "記錄", "幾")
             .any(command::contains)
     }
 
@@ -319,7 +325,7 @@ class LocalAiEngine(
             "現金收了多少", "現金有多少"
         )
         val OP_QUERY_TIRE_PRESSURE = listOf(
-            "胎壓多少", "查胎壓", "胎壓數值", "胎壓狀態", "前輪胎壓", "後輪胎壓", "胎壓"
+            "胎壓多少", "查胎壓", "胎壓數值", "胎壓狀態", "前輪胎壓", "後輪胎壓"
         )
         val OP_SHOW_FLOATING_BALL = listOf(
             "我要看懸浮球", "我想看懸浮球", "給我看懸浮球", "叫出懸浮球",
