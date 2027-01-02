@@ -162,6 +162,7 @@ internal class VoiceAssistantCore {
                         "本週現金收入" to com.city16011.localai.AssistantOperation.QUERY_PERIOD_REPORT,
                         "查完成單" to com.city16011.localai.AssistantOperation.QUERY_COMPLETED_ORDERS,
                         "看今天所有訂單" to com.city16011.localai.AssistantOperation.QUERY_TODAY_ORDERS,
+                        "查看目前進行中訂單" to com.city16011.localai.AssistantOperation.QUERY_ACTIVE_ORDERS,
                         "幫我備份" to com.city16011.localai.AssistantOperation.DENY_BACKUP_OPERATION,
                         "重設接單時間" to com.city16011.localai.AssistantOperation.DENY_TIME_MUTATION
                     )
