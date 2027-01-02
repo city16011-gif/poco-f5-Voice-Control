@@ -81,6 +81,10 @@ class LocalAiEngineTest {
         assertEquals(AssistantOperation.QUERY_PERIOD_REPORT, datedQuery.operation)
         assertEquals(NextStep.PROPOSE_SKILL, datedQuery.decision.nextStep)
 
+        val datedFollowUp = runtime.handle(AssistantRequest("那現金", "test-session"))
+        assertEquals(AssistantOperation.QUERY_PERIOD_REPORT, datedFollowUp.operation)
+        assertEquals(NextStep.PROPOSE_SKILL, datedFollowUp.decision.nextStep)
+
         val denied = runtime.handle(AssistantRequest("回到桌面", "test-session"))
         assertEquals(AssistantOperation.APP_TO_BACKGROUND, denied.operation)
         assertEquals(NextStep.DECLINE, denied.decision.nextStep)
