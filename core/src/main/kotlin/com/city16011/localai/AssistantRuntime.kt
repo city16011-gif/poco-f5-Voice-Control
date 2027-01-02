@@ -1,0 +1,162 @@
+package com.city16011.localai
+
+/**
+ * One in-process assistant runtime owned by the host app's active lifecycle.
+ * The Android/host adapter decides when to create and close this object.
+ */
+class AssistantRuntime(
+    private val engine: LocalAiEngine,
+    private val diagnostics: StartupDiagnostics,
+    val capabilities: Set<String> = setOf("offline-conversation"),
+    private val decisionPolicy: DecisionPolicy = DecisionPolicy(),
+    private val conversationState: ConversationState = ConversationState(),
+    private val skillRegistry: SkillRegistry = SkillRegistry(),
+    private val grantedPermissions: Set<String> = emptySet(),
+    private val actionSafetyGate: ActionSafetyGate = ActionSafetyGate()
+) {
+    private var started = false
+    private var lastReport: DiagnosticReport? = null
+    private var activeSessionId: String? = null
+
+    fun start(): DiagnosticReport = runDiagnostics()
+
+    /** Re-check health on demand; a blocking failure immediately closes the runtime. */
+    fun runDiagnostics(): DiagnosticReport {
+        val report = diagnostics.run()
+        lastReport = report
+        started = report.coreReady
+        if (!started) clearTransientState()
+        return report
+    }
+
+    fun handle(request: AssistantRequest): AssistantResponse {
+        check(started) { "Assistant runtime is not ready; call start() and resolve diagnostics first." }
+        require(request.text.isNotBlank()) { "Request text must not be blank" }
+        require(request.sessionId.isNotBlank()) { "Session id must not be blank" }
+
+        if (activeSessionId != request.sessionId) {
+            clearTransientState()
+            activeSessionId = request.sessionId
+        } else if (actionSafetyGate.hasPendingAction() && !isExplicitConfirmation(request.text)) {
+            // A pending write is valid for the very next turn only.
+            actionSafetyGate.cancel()
+        }
+
+        val previousTopic = conversationState.resolveFollowUp()
+        conversationState.remember(request.text)
+        val result = engine.process(request.text)
+        val match = if (result.intent == Intent.COMMAND) {
+            skillRegistry.matchForText(
+                request.text,
+                capabilities,
+                grantedPermissions
+            )
+        } else {
+            SkillMatch(null)
+        }
+        val decision = when {
+            match.isAmbiguous -> Decision(
+                NextStep.ASK_CLARIFICATION,
+                "More than one available skill matches the request."
+            )
+            else -> decisionPolicy.decide(result, matchingSkillAvailable = match.skill != null)
+        }
+        val message = when {
+            match.isAmbiguous -> "我找到幾個可能的功能，先確認你要哪一個。"
+            decision.nextStep == NextStep.PROPOSE_SKILL && match.skill != null ->
+                "我可以使用「${match.skill.description}」處理；目前先等你確認，不會直接執行。"
+            result.intent == Intent.FOLLOW_UP && previousTopic != null ->
+                "你是接著「$previousTopic」那件事說的吧？"
+            else -> result.reply
+        }
+        return AssistantResponse(
+            intent = result.intent,
+            message = message,
+            confidence = result.confidence,
+            readiness = lastReport?.readiness ?: RuntimeReadiness.NOT_READY,
+            decision = decision,
+            proposedSkillId = if (decision.nextStep == NextStep.PROPOSE_SKILL) match.skill?.id else null,
+            clarificationOptions = match.ambiguousSkillIds,
+            operation = result.operation,
+            proposedSkill = if (decision.nextStep == NextStep.PROPOSE_SKILL) match.skill else null
+        )
+    }
+
+    /**
+     * Prepare an action for the host adapter. This only authorizes; it never executes APP code.
+     * The host must speak back the exact target when NEEDS_CONFIRMATION is returned.
+     */
+    fun prepareAction(
+        skillId: String,
+        exactTarget: String,
+        confirmationToken: String,
+        nowEpochMs: Long,
+        lifetimeMs: Long = 60_000
+    ): AuthorizationDecision {
+        check(started) { "Assistant runtime is not ready." }
+        val skill = skillRegistry.find(skillId)
+            ?: return AuthorizationDecision(AuthorizationStatus.DENIED, "這個沒設定。")
+        return actionSafetyGate.prepare(
+            skill = skill,
+            exactTarget = exactTarget,
+            confirmationToken = confirmationToken,
+            nowEpochMs = nowEpochMs,
+            grantedCapabilities = capabilities,
+            grantedPermissions = grantedPermissions,
+            lifetimeMs = lifetimeMs
+        )
+    }
+
+    /**
+     * Only the literal next-turn utterance「確認」can authorize a pending write.
+     * Replies such as「好」or「可以」are deliberately not accepted as authorization.
+     */
+    fun confirmAction(
+        utterance: String,
+        confirmationToken: String,
+        skillId: String,
+        exactTarget: String,
+        nowEpochMs: Long
+    ): AuthorizationDecision {
+        check(started) { "Assistant runtime is not ready." }
+        if (!isExplicitConfirmation(utterance)) {
+            actionSafetyGate.cancel()
+            return AuthorizationDecision(
+                AuthorizationStatus.DENIED,
+                "需要明確說「確認」；目前操作已取消。"
+            )
+        }
+        return actionSafetyGate.confirm(
+            confirmationToken = confirmationToken,
+            skillId = skillId,
+            exactTarget = exactTarget,
+            nowEpochMs = nowEpochMs
+        )
+    }
+
+    fun cancelPendingAction() {
+        actionSafetyGate.cancel()
+    }
+
+    private fun isExplicitConfirmation(text: String): Boolean =
+        text.trim().replace(Regex("[\\s，。！!？?、,.；;：:]"), "") == "確認"
+
+    fun recentTurns(): List<String> = conversationState.recentTurns()
+
+    fun currentTopic(): String? = conversationState.currentTopic()
+
+    fun stop() {
+        clearTransientState()
+        started = false
+        lastReport = null
+    }
+
+    private fun clearTransientState() {
+        engine.clearSession()
+        conversationState.clear()
+        actionSafetyGate.cancel()
+        activeSessionId = null
+    }
+
+    fun isStarted(): Boolean = started
+}

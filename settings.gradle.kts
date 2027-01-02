@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "DeliveryTracker"
-include(":app")
+include(":app", ":core")

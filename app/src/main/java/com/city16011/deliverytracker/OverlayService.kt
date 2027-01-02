@@ -58,6 +58,7 @@ import java.text.SimpleDateFormat
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import com.city16011.localai.Intent as LocalAiIntent
 
 class OverlayService : Service() {
 
@@ -76,6 +77,7 @@ class OverlayService : Service() {
     private var voiceBallOffsetApplied = false
     private var voiceBallDrawable: android.graphics.drawable.Drawable? = null
     private var textToSpeech: TextToSpeech? = null
+    private var voiceAssistantCore: VoiceAssistantCore? = null
     private var ttsReady = false
     private var speechRecognizer: SpeechRecognizer? = null
     private var voiceCaptureActive = false
@@ -191,6 +193,9 @@ class OverlayService : Service() {
         super.onCreate()
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         store = OrderStore(applicationContext)
+        voiceAssistantCore = VoiceAssistantCore().also { core ->
+            if (!core.start()) Log.e("VoiceAssistantCore", "Local-AI core startup check failed")
+        }
         initializeAiSpeech()
         appIsVisible = getSharedPreferences("overlay_visibility", MODE_PRIVATE)
             .getBoolean("app_visible", false)
@@ -368,6 +373,8 @@ class OverlayService : Service() {
         stopIdleBlueSweep()
         stopVoiceCapture()
         stopVoiceBall()
+        voiceAssistantCore?.stop()
+        voiceAssistantCore = null
         textToSpeech?.stop()
         textToSpeech?.shutdown()
         textToSpeech = null
@@ -603,6 +610,7 @@ class OverlayService : Service() {
         handler.removeCallbacks(pendingCashTimeout)
         pendingCashWrite = null
         pendingOrderWrite = null
+        voiceAssistantCore?.cancelPendingCashWrite()
     }
 
     private fun parseChineseNumber(value: String): Long? {
@@ -938,13 +946,14 @@ class OverlayService : Service() {
     }
 
     private fun handleVoiceUtterance(rawText: String) {
+        val semantic = runCatching { voiceAssistantCore?.interpret(rawText) }.getOrNull()
         val text = rawText.replace(" ", "").replace("　", "")
 
         val pending = pendingCashWrite
         val pendingOrder = pendingOrderWrite
         if (pending != null || pendingOrder != null) {
             val confirmationText = text.trim().trimEnd('。', '！', '!', '，', ',')
-            val isConfirm = confirmationText == "確認" || confirmationText == "確定"
+            val isConfirm = confirmationText == "確認"
             val isCancel = confirmationText == "取消" || confirmationText == "取消操作"
             if (isCancel) {
                 clearPendingCashWrite()
@@ -952,8 +961,17 @@ class OverlayService : Service() {
                 return
             }
             if (isConfirm) {
+                val cashAuthorized = pending?.let {
+                    voiceAssistantCore?.confirmCashWrite(
+                        confirmationText, it.orderId, it.ordinal, it.amount, System.currentTimeMillis()
+                    ) == true
+                } ?: false
                 clearPendingCashWrite()
                 if (pending != null) {
+                    if (!cashAuthorized) {
+                        speakAiMessage("確認授權未通過，資料沒有寫入。", continueConversation = true)
+                        return
+                    }
                     val order = store.getActiveOrders().firstOrNull { it.orderId == pending.orderId }
                     when {
                         order == null || (!order.hasCashPayment && order.cashCollected <= 0.0) ->
@@ -1004,7 +1022,8 @@ class OverlayService : Service() {
                 }
                 return
             }
-            speakAiMessage("我先不動資料喔。你說『確認』我才會執行，或說『取消』就好。", continueConversation = true)
+            clearPendingCashWrite()
+            speakAiMessage("這次沒有收到明確的『確認』，已取消，資料沒有改動。", continueConversation = true)
             return
         }
         if (pendingBackupDestination) {
@@ -1027,8 +1046,7 @@ class OverlayService : Service() {
         }
 
         if (text.contains("備份") && !text.contains("還原")) {
-            pendingBackupDestination = true
-            speakAiMessage("這次要備份到雲端，還是存在手機裡？", continueConversation = true)
+            speakAiMessage("這個沒設定。", continueConversation = true)
             return
         }
         if (text.contains("胎壓")) {
@@ -1096,39 +1114,7 @@ class OverlayService : Service() {
             return
         }
         if (orderAction != null) {
-            val activeOrders = store.getActiveOrders()
-            if (activeOrders.isEmpty()) {
-                speakAiMessage("現在沒有正在處理中的訂單喔。", continueConversation = true)
-                return
-            }
-            val ordinal = extractCashOrdinal(text)
-            val index = when {
-                ordinal != null -> ordinal - 1
-                activeOrders.size == 1 -> 0
-                else -> -1
-            }
-            if (index < 0) {
-                speakAiMessage("現在有" + activeOrders.size + "筆訂單，你要處理第幾筆？", continueConversation = true)
-                return
-            }
-            val order = activeOrders.getOrNull(index)
-            if (order == null) {
-                speakAiMessage("我找不到第" + (ordinal ?: index + 1) + "筆正在處理的訂單。", continueConversation = true)
-                return
-            }
-            if (orderAction == PendingOrderAction.MARK_PICKED_UP && order.pickedUpAtMs > 0L) {
-                speakAiMessage("這筆訂單已經標記取餐。", continueConversation = true)
-                return
-            }
-            pendingOrderWrite = PendingOrderWrite(order.orderId, index + 1, orderAction, System.currentTimeMillis())
-            handler.removeCallbacks(pendingCashTimeout)
-            handler.postDelayed(pendingCashTimeout, 10_000L)
-            val prompt = when (orderAction) {
-                PendingOrderAction.MARK_PICKED_UP -> "要把第" + (index + 1) + "筆標成已取餐嗎？"
-                PendingOrderAction.MARK_DELIVERED -> "要把第" + (index + 1) + "筆標記完成並結算嗎？"
-                PendingOrderAction.CANCEL -> "確定要取消第" + (index + 1) + "筆訂單嗎？這筆的截圖也會一起移除喔。"
-            }
-            speakAiMessage(prompt + "你說『確認』我就執行，說『取消』就不動。", continueConversation = true)
+            speakAiMessage("這個沒設定。", continueConversation = true)
             return
         }
 
@@ -1164,12 +1150,23 @@ class OverlayService : Service() {
                 return
             }
             clearPendingCashWrite()
+            val cashTargetReady = voiceAssistantCore?.prepareCashWrite(
+                order.orderId, index + 1, amount, System.currentTimeMillis()
+            ) == true
+            if (!cashTargetReady) {
+                speakAiMessage("現金輸入安全檢查未通過，資料沒有寫入。", continueConversation = true)
+                return
+            }
             pendingCashWrite = PendingCashWrite(order.orderId, amount, index + 1, System.currentTimeMillis())
             handler.postDelayed(pendingCashTimeout, 10_000L)
             speakAiMessage("第" + (index + 1) + "筆現金單，要填" + formatMoney(amount) + "元，這樣對嗎？說『確認』才會寫入。", continueConversation = true)
             return
         }
-        speakAiMessage("這個沒設定。", continueConversation = true)
+        val conversationalReply = semantic?.takeIf {
+            it.intent in setOf(LocalAiIntent.GREETING, LocalAiIntent.CHAT, LocalAiIntent.COMPLAINT,
+                LocalAiIntent.JOKE, LocalAiIntent.FOLLOW_UP)
+        }?.message
+        speakAiMessage(conversationalReply ?: "這個沒設定。", continueConversation = true)
     }
 
     private fun reportVoiceDiagnostic(code: String, detail: String, error: Throwable? = null) {
