@@ -1148,7 +1148,9 @@ class OverlayService : Service() {
     private fun reportVoiceDiagnostic(code: String, detail: String, error: Throwable? = null) {
         val message = "語音診斷 $code：$detail"
         if (error == null) Log.e("VoiceCapture", message) else Log.e("VoiceCapture", message, error)
-        android.widget.Toast.makeText(applicationContext, message, android.widget.Toast.LENGTH_LONG).show()
+        val errorCode = Regex("E=\\d+").find(detail)?.value
+        val visibleMessage = if (errorCode != null) "$code $errorCode" else code
+        android.widget.Toast.makeText(applicationContext, visibleMessage, android.widget.Toast.LENGTH_LONG).show()
     }
 
     private fun startVoiceCapture(keepAudioRoute: Boolean = false, resetIdleTimeout: Boolean = true) {
