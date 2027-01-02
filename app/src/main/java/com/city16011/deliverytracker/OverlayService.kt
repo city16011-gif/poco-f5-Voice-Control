@@ -79,6 +79,7 @@ class OverlayService : Service() {
     private var ttsReady = false
     private var speechRecognizer: SpeechRecognizer? = null
     private var voiceCaptureActive = false
+    private var voiceReadyForSpeech = false
     private var voiceRestartAttempts = 0
     private var voiceColdStartRetryUsed = false
     private var voiceStartAttemptAtMs = 0L
@@ -341,6 +342,7 @@ class OverlayService : Service() {
             Log.i("VoiceCapture", "OverlayService promoted to microphone FGS while app is visible")
         }.onFailure {
             Log.e("VoiceCapture", "Unable to promote OverlayService to microphone FGS", it)
+            reportVoiceDiagnostic("V09", "麥克風前景服務升級失敗", it)
         }
     }
 
@@ -553,6 +555,7 @@ class OverlayService : Service() {
         val pending = pendingIdleTap
         if (pending != null) {
             handler.removeCallbacks(pending); pendingIdleTap = null
+            reportVoiceDiagnostic("V01", "雙擊入口已觸發")
             if (voiceConversationActive || voiceCaptureActive || voiceRouteAwaitingTts || aiSpeechActive) {
                 pendingAiSpeech = null; endVoiceConversation(); textToSpeech?.stop(); updateBallValues(); return
             }
@@ -564,7 +567,11 @@ class OverlayService : Service() {
             promoteMicrophoneForegroundIfEligible()
             startVoiceCapture(); return
         }
-        val singleTap = Runnable { pendingIdleTap = null; setExpanded(!expanded) }
+        val singleTap = Runnable {
+            pendingIdleTap = null
+            reportVoiceDiagnostic("V00", "只收到單擊，未判定為雙擊")
+            setExpanded(!expanded)
+        }
         pendingIdleTap = singleTap
         handler.postDelayed(singleTap, DOUBLE_TAP_TIMEOUT_MS)
     }
@@ -1138,13 +1145,24 @@ class OverlayService : Service() {
         speakAiMessage("這個沒設定。", continueConversation = true)
     }
 
+    private fun reportVoiceDiagnostic(code: String, detail: String, error: Throwable? = null) {
+        val message = "語音診斷 $code：$detail"
+        if (error == null) Log.e("VoiceCapture", message) else Log.e("VoiceCapture", message, error)
+        android.widget.Toast.makeText(applicationContext, message, android.widget.Toast.LENGTH_LONG).show()
+    }
+
     private fun startVoiceCapture(keepAudioRoute: Boolean = false, resetIdleTimeout: Boolean = true) {
-        if (!voiceConversationActive || voiceCaptureActive || aiSpeechActive) return
+        if (!voiceConversationActive || voiceCaptureActive || aiSpeechActive) {
+            reportVoiceDiagnostic("V02", "啟動被狀態條件擋下")
+            return
+        }
         if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            reportVoiceDiagnostic("V03", "沒有麥克風權限")
             voiceConversationActive = false
             speakAiMessage("這個沒設定。"); return
         }
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            reportVoiceDiagnostic("V04", "手機沒有可用的語音辨識服務")
             endVoiceConversation(); speakAiMessage("目前手機沒有可用的語音辨識服務。"); return
         }
         // 第一順位固定使用手機內建麥克風；只有首次啟動快速失敗時，才嘗試藍牙安全帽。
@@ -1153,10 +1171,18 @@ class OverlayService : Service() {
         val recognizer = runCatching {
             if (!routedToBluetooth && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SpeechRecognizer.isOnDeviceRecognitionAvailable(this))
                 SpeechRecognizer.createOnDeviceSpeechRecognizer(this) else SpeechRecognizer.createSpeechRecognizer(this)
-        }.getOrElse { endVoiceConversation(); speakAiMessage("助手目前無法啟動語音辨識，請稍後再試。"); return }
-        speechRecognizer = recognizer; voiceCaptureActive = true; voiceSpeechDetected = false
+        }.getOrElse { error ->
+            reportVoiceDiagnostic("V05", "建立辨識器失敗：${error.javaClass.simpleName}", error)
+            endVoiceConversation(); speakAiMessage("助手目前無法啟動語音辨識，請稍後再試。"); return
+        }
+        speechRecognizer = recognizer; voiceCaptureActive = true; voiceReadyForSpeech = false; voiceSpeechDetected = false
+        try {
         recognizer.setRecognitionListener(object : RecognitionListener {
-            override fun onReadyForSpeech(params: android.os.Bundle?) { if (isIdleZeroBall()) startVoiceBall() else if (hasBallData()) startSquareVoiceFrame() }
+            override fun onReadyForSpeech(params: android.os.Bundle?) {
+                voiceReadyForSpeech = true
+                reportVoiceDiagnostic("V08", "辨識器已就緒，可以說話")
+                if (isIdleZeroBall()) startVoiceBall() else if (hasBallData()) startSquareVoiceFrame()
+            }
             override fun onBeginningOfSpeech() { voiceSpeechDetected = true; handler.removeCallbacks(voiceIdleTimeout) }
             override fun onRmsChanged(rmsdB: Float) = Unit
             override fun onBufferReceived(buffer: ByteArray?) = Unit
@@ -1204,6 +1230,7 @@ class OverlayService : Service() {
                 val hadSpeech = voiceSpeechDetected
                 val elapsedSinceStart = android.os.SystemClock.elapsedRealtime() - voiceStartAttemptAtMs
                 Log.w("VoiceCapture", "SpeechRecognizer error=$error, retry=$voiceRestartAttempts, elapsed=${elapsedSinceStart}ms")
+                reportVoiceDiagnostic("V07", "SpeechRecognizer 錯誤碼 E=$error（已重試 $voiceRestartAttempts 次）")
                 stopSpeechRecognizerOnly()
                 voiceSpeechDetected = false
                 val coldStartError = error == SpeechRecognizer.ERROR_CLIENT ||
@@ -1239,6 +1266,11 @@ class OverlayService : Service() {
                 } else endVoiceConversation()
             }
         })
+        } catch (error: Throwable) {
+            reportVoiceDiagnostic("V06", "設定辨識監聽器失敗：${error.javaClass.simpleName}", error)
+            stopSpeechRecognizerOnly(); endVoiceConversation()
+            speakAiMessage("助手目前無法啟動語音辨識，請稍後再試。"); return
+        }
         val request = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "zh-TW")
@@ -1251,9 +1283,19 @@ class OverlayService : Service() {
         runCatching {
             voiceStartAttemptAtMs = android.os.SystemClock.elapsedRealtime()
             recognizer.startListening(request)
+            Log.i("VoiceCapture", "startListening returned; waiting for onReadyForSpeech")
+            handler.postDelayed({
+                if (speechRecognizer === recognizer && voiceCaptureActive && !voiceReadyForSpeech) {
+                    reportVoiceDiagnostic("V10", "啟動後 5 秒仍未收到辨識器就緒回報")
+                }
+            }, 5_000L)
             scheduleVoiceIdleTimeout(resetIdleTimeout)
         }
-            .onFailure { Log.e("VoiceCapture", "startListening failed", it); stopSpeechRecognizerOnly(); endVoiceConversation(); speakAiMessage("助手沒有聽清楚，請再叫我一次。") }
+            .onFailure {
+                reportVoiceDiagnostic("V11", "startListening 啟動失敗：${it.javaClass.simpleName}", it)
+                stopSpeechRecognizerOnly(); endVoiceConversation()
+                speakAiMessage("助手目前無法啟動語音辨識，請稍後再試。")
+            }
     }
 
     private fun endVoiceConversation() {
@@ -1337,7 +1379,7 @@ class OverlayService : Service() {
     }
 
     private fun stopSpeechRecognizerOnly() {
-        val recognizer = speechRecognizer; speechRecognizer = null; voiceCaptureActive = false
+        val recognizer = speechRecognizer; speechRecognizer = null; voiceCaptureActive = false; voiceReadyForSpeech = false
         if (recognizer != null) { runCatching { recognizer.cancel() }; runCatching { recognizer.destroy() } }
     }
     private fun stopVoiceCapture() { endVoiceConversation() }
