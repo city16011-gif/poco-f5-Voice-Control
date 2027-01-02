@@ -143,6 +143,19 @@ class LocalAiEngineTest {
         assertNull(engine.process("不要切換手動模式").operation)
     }
 
+
+    @Test
+    fun explicitlyDeniesOrderDeletionAndBackupControlsWithoutMisreadingNegation() {
+        val engine = LocalAiEngine()
+        listOf("取消訂單第1筆", "刪除第2筆訂單", "移除這筆訂單").forEach { phrase ->
+            assertEquals(AssistantOperation.DENY_ORDER_MUTATION, engine.process(phrase).operation, phrase)
+        }
+        assertEquals(AssistantOperation.DENY_BACKUP_OPERATION, engine.process("把自動備份關掉").operation)
+        assertEquals(AssistantOperation.DENY_TIME_MUTATION, engine.process("修改訂單時間").operation)
+        assertNull(engine.process("不要取消訂單").operation)
+        assertNull(engine.process("我平常會備份資料").operation)
+    }
+
     @Test
     fun recognizesExplicitWholeAppSelfDiagnosticRequest() {
         val engine = LocalAiEngine()
