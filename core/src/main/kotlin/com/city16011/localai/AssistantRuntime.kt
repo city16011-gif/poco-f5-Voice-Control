@@ -271,6 +271,11 @@ class AssistantRuntime(
         return engine.parseCompletedOrderDetail(text)
     }
 
+    fun parseOrderDetailField(text: String): OrderDetailField? {
+        check(started) { "Assistant runtime is not ready." }
+        return engine.parseOrderDetailField(text)
+    }
+
     fun parseOrderOrdinal(text: String): Int? {
         check(started) { "Assistant runtime is not ready." }
         return engine.parseOrderOrdinal(text)
