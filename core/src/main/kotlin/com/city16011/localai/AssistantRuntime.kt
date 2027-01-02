@@ -184,6 +184,11 @@ class AssistantRuntime(
         return ParsedPeriodReportQuery(period, metric)
     }
 
+    fun isPeriodReportOpenRequest(text: String): Boolean {
+        check(started) { "Assistant runtime is not ready." }
+        return engine.isPeriodReportOpenRequest(text)
+    }
+
     private fun isPeriodMetricFollowUp(text: String): Boolean {
         val value = text.trim().replace(" ", "").replace("　", "")
         return value.length in 2..8 &&
