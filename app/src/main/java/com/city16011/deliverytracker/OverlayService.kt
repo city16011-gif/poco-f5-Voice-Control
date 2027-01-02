@@ -262,10 +262,17 @@ class OverlayService : Service() {
                 val ocrMinutes = if (intent.hasExtra(EXTRA_OCR_MINUTES)) {
                     intent.getDoubleExtra(EXTRA_OCR_MINUTES, 0.0)
                 } else null
-                val reminder = runCatching {
-                    voiceAssistantCore?.observeOcrOrder(orderId, hasCash, cashCollected, fare, distanceKm, ocrMinutes)
-                }.getOrNull()
-                if (!reminder.isNullOrBlank()) speakAiMessage(reminder)
+                val core = voiceAssistantCore
+                if (core == null) {
+                    Log.e("LocalAiOcrBridge", "OCR event received but Local-AI core is unavailable")
+                } else {
+                    val reminder = runCatching {
+                        core.observeOcrOrder(orderId, hasCash, cashCollected, fare, distanceKm, ocrMinutes)
+                    }.onFailure {
+                        Log.e("LocalAiOcrBridge", "Local-AI core rejected OCR order event", it)
+                    }.getOrNull()
+                    if (!reminder.isNullOrBlank()) speakAiMessage(reminder)
+                }
             }
             ACTION_REFRESH -> {
                 ocrPreviewActive = false
