@@ -418,6 +418,10 @@ class LocalAiEngine(
             return AssistantOperation.DENY_ORDER_MUTATION
         }
         if (NEGATION_PREFIXES.any(command::startsWith)) return null
+        // Safety-sensitive and write intents must win over overlapping read-field keywords.
+        if (isTimeMutationRequest(command)) return AssistantOperation.DENY_TIME_MUTATION
+        if (isBackupOperationRequest(command)) return AssistantOperation.DENY_BACKUP_OPERATION
+        if (isCashWriteRequest(command, hasQuestionPunctuation = false)) return AssistantOperation.PREPARE_CASH_WRITE
         return when {
             OP_SELF_DIAGNOSTIC.any(command::startsWith) -> AssistantOperation.RUN_SELF_DIAGNOSTIC
             OP_SHOW_DIAGNOSTIC_REPORT.any(command::startsWith) -> AssistantOperation.SHOW_DIAGNOSTIC_REPORT
