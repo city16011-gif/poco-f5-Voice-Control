@@ -373,6 +373,7 @@ class OverlayService : Service() {
         textToSpeech = null
         getSharedPreferences(AI_GUARD_PREFS, MODE_PRIVATE).edit()
             .putBoolean(KEY_OVERLAY_ATTACHED, false)
+            .putBoolean(KEY_VOICE_GESTURE_READY, false)
             .apply()
         detachSafely()
         super.onDestroy()
@@ -438,6 +439,9 @@ class OverlayService : Service() {
         }
         ball.addView(count, LinearLayout.LayoutParams(-1, -2))
         ball.setOnTouchListener(createBallTouchListener())
+        getSharedPreferences(AI_GUARD_PREFS, MODE_PRIVATE).edit()
+            .putBoolean(KEY_VOICE_GESTURE_READY, true)
+            .apply()
         container.addView(ball, LinearLayout.LayoutParams(-2, -2).apply {
             gravity = Gravity.CENTER_HORIZONTAL
         })
@@ -2758,6 +2762,7 @@ class OverlayService : Service() {
         private const val KEY_OCR_HEARTBEAT_MS = "ocr_monitor_heartbeat_ms"
         const val KEY_OVERLAY_HEARTBEAT_MS = "overlay_service_heartbeat_ms"
         const val KEY_OVERLAY_ATTACHED = "overlay_service_attached"
+        const val KEY_VOICE_GESTURE_READY = "voice_ball_gesture_ready"
         const val EXTRA_OCR_PREVIEW_STACKED = "ocr_preview_stacked"
         const val ACTION_STOP = "com.city16011.deliverytracker.action.STOP_OVERLAY"
         const val ACTION_HIDE = "com.city16011.deliverytracker.action.HIDE_OVERLAY"
