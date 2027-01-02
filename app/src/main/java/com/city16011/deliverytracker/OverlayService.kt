@@ -806,10 +806,11 @@ class OverlayService : Service() {
                 periodName + "收了" + formatMoney(cash) + "元現金。"
             com.city16011.localai.ReportMetric.BONUS ->
                 periodName + "加成、小費和獎勵總共" + formatMoney(bonus) + "元。"
-            com.city16011.localai.ReportMetric.RATE_PER_KM,
-            com.city16011.localai.ReportMetric.DISTANCE ->
+            com.city16011.localai.ReportMetric.RATE_PER_KM ->
                 periodName + "平均一公里" + String.format(Locale.TAIWAN, "%.1f", perKm) + "元，" +
                     if (perKm >= threshold) "有達到目標。" else "還沒達到目標。"
+            com.city16011.localai.ReportMetric.DISTANCE ->
+                periodName + "總里程" + String.format(Locale.TAIWAN, "%.1f", totalKm) + "公里。"
             com.city16011.localai.ReportMetric.WORK_DURATION ->
                 periodName + "累計接單時間大約" + minutes + "分鐘。"
             com.city16011.localai.ReportMetric.ORDER_COUNT ->
