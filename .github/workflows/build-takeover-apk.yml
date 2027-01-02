@@ -3,6 +3,7 @@ name: Build Local-AI takeover APK
 on:
   push:
     branches: [ "takeover/new-core-primary" ]
+  workflow_dispatch:
 
 permissions:
   contents: read
