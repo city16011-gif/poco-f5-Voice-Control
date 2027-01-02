@@ -89,6 +89,13 @@ class LocalAiEngineTest {
         assertEquals(AssistantOperation.QUERY_PERIOD_REPORT, datedFollowUp.operation)
         assertEquals(NextStep.PROPOSE_SKILL, datedFollowUp.decision.nextStep)
 
+        runtime.handle(AssistantRequest("本週收入", "test-session"))
+        assertEquals(ReportPeriod.THIS_WEEK, runtime.parsePeriodReportQuery("本週收入")?.period)
+        runtime.handle(AssistantRequest("那現金", "test-session"))
+        val periodFollowUp = runtime.parsePeriodReportQuery("那現金")
+        assertEquals(ReportPeriod.THIS_WEEK, periodFollowUp?.period)
+        assertEquals(ReportMetric.CASH, periodFollowUp?.metric)
+
         val denied = runtime.handle(AssistantRequest("回到桌面", "test-session"))
         assertEquals(AssistantOperation.APP_TO_BACKGROUND, denied.operation)
         assertEquals(NextStep.DECLINE, denied.decision.nextStep)
@@ -303,6 +310,8 @@ class LocalAiEngineTest {
         val atBoundary = ZonedDateTime.of(2027, 1, 2, 4, 0, 0, 0, zone).toInstant().toEpochMilli()
         assertEquals("2027-01-01", engine.parseCompletedDate("今天完成單", beforeBoundary))
         assertEquals("2027-01-02", engine.parseCompletedDate("今天完成單", atBoundary))
+        assertEquals("2026-12-31", engine.parseCompletedDate("前天完成單", atBoundary))
+        assertEquals("2026-12-30", engine.parseCompletedDate("大前天完成單", atBoundary))
     }
 
     @Test
