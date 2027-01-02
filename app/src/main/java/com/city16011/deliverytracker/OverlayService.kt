@@ -1528,6 +1528,11 @@ class OverlayService : Service() {
                 voiceAssistantCore?.resolveCompletedOrderFollowUp(rawText, System.currentTimeMillis())
             }.getOrNull()
             if (completedFollowUp != null) {
+                openMainActivity(
+                    2,
+                    completedDate = completedFollowUp.date,
+                    completedOrdinal = completedFollowUp.ordinal
+                )
                 speakAiMessage(completedOrderReply(rawText, completedFollowUp.date), continueConversation = true)
                 return
             }
