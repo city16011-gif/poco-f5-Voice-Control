@@ -9,6 +9,14 @@ import kotlin.test.assertTrue
 
 class LocalAiEngineTest {
     @Test
+    fun recognizesExplicitWholeAppSelfDiagnosticRequest() {
+        val engine = LocalAiEngine()
+        assertEquals(AssistantOperation.RUN_SELF_DIAGNOSTIC, engine.process("助手自檢").operation)
+        assertEquals(AssistantOperation.RUN_SELF_DIAGNOSTIC, engine.process("檢查全部功能").operation)
+        assertNull(engine.process("我今天先去跑幾個小時").operation)
+    }
+
+    @Test
     fun routesTodayOrdersWithoutMisreadingCasualStatements() {
         val engine = LocalAiEngine()
         assertEquals(
