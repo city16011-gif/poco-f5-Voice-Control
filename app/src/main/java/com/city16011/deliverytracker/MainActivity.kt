@@ -669,6 +669,7 @@ class MainActivity : AppCompatActivity() {
         startupSelfCheckSnapshot = StartupSelfCheck.capture(this)
         ensureOverlayReady()
         renderCurrentTab()
+        handleVoiceAction(intent)
         if (intent.getBooleanExtra(OverlayService.EXTRA_SHOW_DIAGNOSTIC, false)) {
             showLatestDiagnosticReport()
         }
@@ -693,7 +694,28 @@ class MainActivity : AppCompatActivity() {
         }
         if (intent.getBooleanExtra(OverlayService.EXTRA_SHOW_DIAGNOSTIC, false)) currentTab = 3
         renderCurrentTab()
+        handleVoiceAction(intent)
         if (intent.getBooleanExtra(OverlayService.EXTRA_SHOW_DIAGNOSTIC, false)) showLatestDiagnosticReport()
+    }
+
+    /** Reuse the same native handlers as the on-screen controls; consume each action once. */
+    private fun handleVoiceAction(sourceIntent: Intent) {
+        val action = sourceIntent.getStringExtra(OverlayService.EXTRA_VOICE_ACTION) ?: return
+        sourceIntent.removeExtra(OverlayService.EXTRA_VOICE_ACTION)
+        when (action) {
+            OverlayService.EXTRA_ACTION_START_SCREENSHOT_MONITOR -> requestScreenshotMonitorPermission()
+            OverlayService.EXTRA_ACTION_RELOAD_LATEST_SCREENSHOT -> processLatestScreenshot()
+            OverlayService.EXTRA_ACTION_SET_DELIVERY_MODE -> {
+                isYouliMode = false
+                currentTab = 0
+                renderCurrentTab()
+            }
+            OverlayService.EXTRA_ACTION_SET_MANUAL_MODE -> {
+                isYouliMode = true
+                currentTab = 0
+                renderCurrentTab()
+            }
+        }
     }
 
     private fun showLatestDiagnosticReport() {
