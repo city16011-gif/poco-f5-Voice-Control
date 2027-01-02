@@ -217,6 +217,7 @@ class LocalAiEngine(
             AssistantOperation.QUERY_CASH_STATS -> "現金統計查詢"
             AssistantOperation.QUERY_TIRE_PRESSURE -> "胎壓查詢"
             AssistantOperation.PREPARE_CASH_WRITE -> "現金資料填寫"
+            AssistantOperation.QUERY_PERIOD_REPORT -> "週月統計查詢"
         }
 
     private fun hasRecentActivityContext(): Boolean =
@@ -258,6 +259,7 @@ class LocalAiEngine(
             isCashWriteRequest(command, hasQuestionPunctuation = false) -> AssistantOperation.PREPARE_CASH_WRITE
             OP_QUERY_CASH_STATS.any(command::contains) -> AssistantOperation.QUERY_CASH_STATS
             isTirePressureQuery(command) -> AssistantOperation.QUERY_TIRE_PRESSURE
+            isPeriodReportQuery(command) -> AssistantOperation.QUERY_PERIOD_REPORT
             else -> null
         }
     }
@@ -278,6 +280,14 @@ class LocalAiEngine(
     private fun isTirePressureQuery(command: String): Boolean {
         if (!command.contains("胎壓")) return false
         return listOf("多少", "查", "看", "狀態", "數值", "前輪", "後輪", "記錄", "幾")
+            .any(command::contains)
+    }
+
+    private fun isPeriodReportQuery(command: String): Boolean {
+        val hasPeriod = listOf("本週", "本周", "上週", "上周", "本月", "雙週", "雙周", "兩週", "兩周")
+            .any(command::contains)
+        if (!hasPeriod) return false
+        return listOf("收入", "賺", "多少", "統計", "幾單", "幾筆", "單數", "公里", "時間", "工時", "現金", "加成", "差額", "報表")
             .any(command::contains)
     }
 
