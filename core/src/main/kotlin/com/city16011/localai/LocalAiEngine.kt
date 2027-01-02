@@ -332,7 +332,7 @@ class LocalAiEngine(
             (OP_QUERY_COMPLETED_ORDERS.any(command::contains) || isCompletedOrderQuery(command)) ->
                 AssistantOperation.QUERY_COMPLETED_ORDERS
             isCashWriteRequest(command, hasQuestionPunctuation = false) -> AssistantOperation.PREPARE_CASH_WRITE
-            OP_QUERY_CASH_STATS.any(command::contains) -> AssistantOperation.QUERY_CASH_STATS
+            isCashStatsQuery(command) -> AssistantOperation.QUERY_CASH_STATS
             isTirePressureQuery(command) -> AssistantOperation.QUERY_TIRE_PRESSURE
             isPeriodReportQuery(command) -> AssistantOperation.QUERY_PERIOD_REPORT
             isOrderMutationRequest(command) -> AssistantOperation.DENY_ORDER_MUTATION
@@ -362,6 +362,11 @@ class LocalAiEngine(
         return hasDate ||
             listOf("查", "看", "列", "念", "讀", "第", "資料", "差額", "多少", "幾筆", "幾單", "有哪些")
                 .any(command::contains)
+    }
+
+    private fun isCashStatsQuery(command: String): Boolean {
+        if (!OP_QUERY_CASH_STATS.any(command::contains)) return false
+        return parseCashWriteRequest(command).amount == null
     }
 
     private fun isCashWriteRequest(command: String, hasQuestionPunctuation: Boolean): Boolean {
