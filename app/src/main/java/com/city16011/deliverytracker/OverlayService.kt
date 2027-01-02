@@ -83,6 +83,7 @@ class OverlayService : Service() {
     private var voiceRestartAttempts = 0
     private var voiceColdStartRetryUsed = false
     private var voiceLanguageFallbackUsed = false
+    private var voiceUseSystemRecognizer = false
     private var voiceStartAttemptAtMs = 0L
     private var voiceConversationActive = false
     private var voiceSpeechDetected = false
@@ -561,6 +562,7 @@ class OverlayService : Service() {
                 pendingAiSpeech = null; endVoiceConversation(); textToSpeech?.stop(); updateBallValues(); return
             }
             voiceConversationActive = true; voiceSpeechDetected = false; voiceIdleDeadlineMs = 0L
+            voiceLanguageFallbackUsed = false; voiceUseSystemRecognizer = false
             voiceRestartAttempts = 0
             voiceColdStartRetryUsed = false
             voiceLanguageFallbackUsed = false
@@ -1177,7 +1179,7 @@ class OverlayService : Service() {
         // 第一順位固定使用手機內建麥克風；只有首次啟動快速失敗時，才嘗試藍牙安全帽。
         if (!keepAudioRoute) releaseVoiceAudioRoute()
         val routedToBluetooth = bluetoothScoStarted
-        val useOnDeviceRecognizer = !forceSystemRecognizer && !routedToBluetooth &&
+        val useOnDeviceRecognizer = !forceSystemRecognizer && !voiceUseSystemRecognizer && !routedToBluetooth &&
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SpeechRecognizer.isOnDeviceRecognitionAvailable(this)
         val recognizer = runCatching {
             if (useOnDeviceRecognizer) SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
@@ -1245,7 +1247,8 @@ class OverlayService : Service() {
                 if (error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED && useOnDeviceRecognizer &&
                     !voiceLanguageFallbackUsed && voiceConversationActive) {
                     voiceLanguageFallbackUsed = true
-                    Log.w("VoiceCapture", "On-device recognizer does not support zh-TW; retrying with system recognizer")
+                    voiceUseSystemRecognizer = true
+                    Log.w("VoiceCapture", "On-device recognizer does not support zh-TW; switching this conversation to system recognizer")
                     stopSpeechRecognizerOnly()
                     handler.post {
                         if (voiceConversationActive && !voiceCaptureActive) {
@@ -1300,7 +1303,7 @@ class OverlayService : Service() {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "zh-TW")
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, !routedToBluetooth && !forceSystemRecognizer)
+            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, !routedToBluetooth && !forceSystemRecognizer && !voiceUseSystemRecognizer)
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2_500L)
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1_800L)
         }
@@ -1323,7 +1326,7 @@ class OverlayService : Service() {
     }
 
     private fun endVoiceConversation() {
-        handler.removeCallbacks(voiceIdleTimeout); clearPendingCashWrite(); pendingBackupDestination = false; voiceConversationActive = false; voiceRestartAttempts = 0; voiceColdStartRetryUsed = false; voiceLanguageFallbackUsed = false; voiceStartAttemptAtMs = 0L; voiceSpeechDetected = false; voiceIdleDeadlineMs = 0L
+        handler.removeCallbacks(voiceIdleTimeout); clearPendingCashWrite(); pendingBackupDestination = false; voiceConversationActive = false; voiceRestartAttempts = 0; voiceColdStartRetryUsed = false; voiceLanguageFallbackUsed = false; voiceUseSystemRecognizer = false; voiceStartAttemptAtMs = 0L; voiceSpeechDetected = false; voiceIdleDeadlineMs = 0L
         stopSpeechRecognizerOnly(); voiceRouteAwaitingTts = false; releaseVoiceAudioRoute(); stopVoiceBall(); updateBallValues()
         Log.i("VoiceCapture", "Conversation closed; microphone and communication route released")
     }
