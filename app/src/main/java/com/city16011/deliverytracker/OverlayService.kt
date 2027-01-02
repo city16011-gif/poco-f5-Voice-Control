@@ -885,7 +885,6 @@ class OverlayService : Service() {
     private fun dispatchCoreOperation(
         operation: com.city16011.localai.AssistantOperation?,
         utterance: String,
-        hasAmount: Boolean,
         reportQuery: com.city16011.localai.ParsedReportQuery?
     ): Boolean {
         when (operation) {
@@ -905,7 +904,6 @@ class OverlayService : Service() {
                 return true
             }
             com.city16011.localai.AssistantOperation.QUERY_CASH_STATS -> {
-                if (hasAmount) return false
                 val reply = reportQuery?.let(::dateReportReply) ?: todayStatsReply(utterance)
                 speakAiMessage(reply, continueConversation = true)
                 return true
@@ -1051,15 +1049,14 @@ class OverlayService : Service() {
         // The new core selects the APP operation; existing host APIs perform the navigation.
         val cashDetails = runCatching { voiceAssistantCore?.parseCashWriteRequest(rawText) }.getOrNull()
         val amount = cashDetails?.amount
-        val rangePeriodQuery = listOf("本週", "本周", "上週", "上周", "本月", "雙週", "雙周", "兩週", "兩周").any(text::contains)
         val reportQuery = if (amount == null &&
             (semantic?.operation == null ||
                 semantic.operation == com.city16011.localai.AssistantOperation.QUERY_CASH_STATS) &&
-            !rangePeriodQuery
+            semantic?.operation != com.city16011.localai.AssistantOperation.QUERY_PERIOD_REPORT
         ) {
             runCatching { voiceAssistantCore?.parseReportQuery(rawText, System.currentTimeMillis()) }.getOrNull()
         } else null
-        if (dispatchCoreOperation(semantic?.operation, rawText, amount != null, reportQuery)) return
+        if (dispatchCoreOperation(semantic?.operation, rawText, reportQuery)) return
         if (reportQuery != null) {
             speakAiMessage(dateReportReply(reportQuery), continueConversation = true)
             return
