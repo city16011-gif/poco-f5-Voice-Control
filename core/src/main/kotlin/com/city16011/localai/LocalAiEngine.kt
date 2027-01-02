@@ -542,7 +542,8 @@ class LocalAiEngine(
         val OP_SET_MANUAL_MODE = listOf("切換手動模式", "切到手動模式", "使用手動模式", "手動模式")
         val APP_OPERATION_REQUESTS = OP_SELF_DIAGNOSTIC + OP_SHOW_REPORT + OP_SHOW_HOME + OP_SHOW_COMPLETED +
             OP_SHOW_SETTINGS + OP_SHOW_FLOATING_BALL + OP_HIDE_FLOATING_BALL +
-            OP_APP_TO_BACKGROUND + OP_APP_TO_FOREGROUND
+            OP_APP_TO_BACKGROUND + OP_APP_TO_FOREGROUND + OP_START_SCREENSHOT_MONITOR +
+            OP_RELOAD_LATEST_SCREENSHOT + OP_SET_DELIVERY_MODE + OP_SET_MANUAL_MODE
         val COMMAND_PREFIXES = listOf(
             "幫我", "幫忙", "打開", "關掉", "切換", "設定", "查詢", "查一下",
             "填寫", "新增", "刪除", "修改", "整理", "請幫我", "麻煩幫我", "我想查", "我想看"
