@@ -109,7 +109,6 @@ class OverlayService : Service() {
     private var pendingIdleTap: Runnable? = null
     private data class PendingCashWrite(val orderId: String, val amount: Double, val ordinal: Int, val createdAtMs: Long)
     private var pendingCashWrite: PendingCashWrite? = null
-    private var pendingBackupDestination = false
     private var pendingCompletedDate: String? = null
     private var pendingCompletedDateAtMs = 0L
     private val pendingCashTimeout = Runnable {
@@ -827,31 +826,6 @@ class OverlayService : Service() {
         }
     }
 
-    private fun runVoiceBackup(uploadToCloud: Boolean) {
-        speakAiMessage(if (uploadToCloud) "開始建立完整備份並上傳雲端。" else "開始建立本機完整備份。", continueConversation = true)
-        Thread {
-            val result = runCatching {
-                val zip = BackupManager(applicationContext).exportAllBackup(store).getOrThrow()
-                if (uploadToCloud) {
-                    val folderUri = CloudArchiveManager.getSavedFolderUri(applicationContext)
-                        ?: throw IllegalStateException("尚未設定 Google Drive 備份資料夾；本機備份已保留")
-                    val remoteName = CloudArchiveManager.uploadManualBackup(
-                        applicationContext, folderUri, zip
-                    ).getOrThrow()
-                    "雲端備份完成，檔名 $remoteName。本機備份也已保留。"
-                } else {
-                    "本機備份完成，已存入原本設定的備份資料夾。"
-                }
-            }
-            handler.post {
-                val message = result.getOrElse { error ->
-                    "備份失敗：" + (error.message ?: "發生未知錯誤")
-                }
-                speakAiMessage(message, continueConversation = voiceConversationActive)
-            }
-        }.start()
-    }
-
     private fun completedOrderReply(question: String, dateOverride: String? = null): String {
         val prefs = getSharedPreferences("voice_completed_selection", MODE_PRIVATE)
         val date = dateOverride ?: parseCompletedDate(question) ?: prefs.getString("date", null) ?: SimpleDateFormat(
@@ -1097,25 +1071,6 @@ class OverlayService : Service() {
             speakAiMessage("這次沒有收到明確的『確認』，已取消，資料沒有改動。", continueConversation = true)
             return
         }
-        if (pendingBackupDestination) {
-            when {
-                text.contains("取消") -> {
-                    pendingBackupDestination = false
-                    speakAiMessage("已取消備份。", continueConversation = true)
-                }
-                text.contains("雲端") -> {
-                    pendingBackupDestination = false
-                    runVoiceBackup(uploadToCloud = true)
-                }
-                text.contains("本機") || text.contains("手機") -> {
-                    pendingBackupDestination = false
-                    runVoiceBackup(uploadToCloud = false)
-                }
-                else -> speakAiMessage("你跟我說要存雲端還是手機，也可以直接說取消。", continueConversation = true)
-            }
-            return
-        }
-
         // The new core selects the APP operation; existing host APIs perform the navigation.
         val amount = extractVoiceAmount(text)
         val rangePeriodQuery = listOf("本週", "本周", "上週", "上周", "本月", "雙週", "雙周", "兩週", "兩周").any(text::contains)
@@ -1378,7 +1333,7 @@ class OverlayService : Service() {
     }
 
     private fun endVoiceConversation() {
-        handler.removeCallbacks(voiceIdleTimeout); clearPendingCashWrite(); pendingBackupDestination = false; voiceConversationActive = false; voiceRestartAttempts = 0; voiceColdStartRetryUsed = false; voiceLanguageFallbackUsed = false; voiceUseSystemRecognizer = false; voiceStartAttemptAtMs = 0L; voiceSpeechDetected = false; voiceIdleDeadlineMs = 0L
+        handler.removeCallbacks(voiceIdleTimeout); clearPendingCashWrite(); voiceConversationActive = false; voiceRestartAttempts = 0; voiceColdStartRetryUsed = false; voiceLanguageFallbackUsed = false; voiceUseSystemRecognizer = false; voiceStartAttemptAtMs = 0L; voiceSpeechDetected = false; voiceIdleDeadlineMs = 0L
         stopSpeechRecognizerOnly(); voiceRouteAwaitingTts = false; releaseVoiceAudioRoute(); stopVoiceBall(); updateBallValues()
         Log.i("VoiceCapture", "Conversation closed; microphone and communication route released")
     }
