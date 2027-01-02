@@ -26,7 +26,10 @@ enum class AssistantOperation {
     QUERY_CASH_STATS,
     QUERY_TIRE_PRESSURE,
     PREPARE_CASH_WRITE,
-    QUERY_PERIOD_REPORT
+    QUERY_PERIOD_REPORT,
+    DENY_ORDER_MUTATION,
+    DENY_BACKUP_OPERATION,
+    DENY_TIME_MUTATION
 }
 
 data class AssistantResponse(
