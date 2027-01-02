@@ -662,6 +662,9 @@ class MainActivity : AppCompatActivity() {
         startupSelfCheckSnapshot = StartupSelfCheck.capture(this)
         ensureOverlayReady()
         renderCurrentTab()
+        if (intent.getBooleanExtra(OverlayService.EXTRA_SHOW_DIAGNOSTIC, false)) {
+            showLatestDiagnosticReport()
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -674,7 +677,22 @@ class MainActivity : AppCompatActivity() {
         if (intent.action == BackupManager.ACTION_OPEN_BACKUP_SETTINGS) {
             currentTab = 3
         }
+        if (intent.getBooleanExtra(OverlayService.EXTRA_SHOW_DIAGNOSTIC, false)) currentTab = 3
         renderCurrentTab()
+        if (intent.getBooleanExtra(OverlayService.EXTRA_SHOW_DIAGNOSTIC, false)) showLatestDiagnosticReport()
+    }
+
+    private fun showLatestDiagnosticReport() {
+        val report = getSharedPreferences("app_self_diagnostic", MODE_PRIVATE)
+            .getString("latest_report", "尚未執行自檢。") ?: "尚未執行自檢。"
+        AlertDialog.Builder(this)
+            .setTitle("外送助手｜全功能自檢")
+            .setMessage(report)
+            .setPositiveButton("重新自檢") { _, _ ->
+                startService(Intent(this, OverlayService::class.java).setAction(OverlayService.ACTION_RUN_SELF_DIAGNOSTIC))
+            }
+            .setNegativeButton("關閉", null)
+            .show()
     }
 
     override fun onPause() {
@@ -3083,6 +3101,24 @@ class MainActivity : AppCompatActivity() {
     private fun buildSettingsPage(): View {
         val box = column()
         val cfg = store.getLawConfig()
+
+        val diagnosticSummary = getSharedPreferences("app_self_diagnostic", MODE_PRIVATE)
+            .getString("latest_summary", "尚未執行自檢")
+        box.addView(card("全功能自檢", diagnosticSummary ?: "尚未執行自檢", Color.parseColor("#38BDF8")))
+        box.addView(actionButton("查看自檢錯誤碼與接線結果") {
+            showLatestDiagnosticReport()
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply {
+                topMargin = dp(4)
+            }
+        })
+        box.addView(actionButton("重新執行全功能自檢") {
+            startService(Intent(this, OverlayService::class.java).setAction(OverlayService.ACTION_RUN_SELF_DIAGNOSTIC))
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply {
+                topMargin = dp(4)
+            }
+        })
 
         box.addView(
             card(
