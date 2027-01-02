@@ -154,6 +154,8 @@ internal class VoiceAssistantCore {
                         "切換手動模式" to com.city16011.localai.AssistantOperation.SET_MANUAL_MODE,
                         "設定專法參數" to com.city16011.localai.AssistantOperation.OPEN_LAW_CONFIG_EDITOR,
                         "設定前後輪胎壓" to com.city16011.localai.AssistantOperation.OPEN_TIRE_PRESSURE_EDITOR,
+                        "修改總收入" to com.city16011.localai.AssistantOperation.OPEN_TOTAL_INCOME_EDITOR,
+                        "查看雙週結算" to com.city16011.localai.AssistantOperation.OPEN_BIWEEKLY_DRAWER,
                         "查胎壓" to com.city16011.localai.AssistantOperation.QUERY_TIRE_PRESSURE,
                         "今天現金收入" to com.city16011.localai.AssistantOperation.QUERY_CASH_STATS,
                         "本週現金收入" to com.city16011.localai.AssistantOperation.QUERY_PERIOD_REPORT,
