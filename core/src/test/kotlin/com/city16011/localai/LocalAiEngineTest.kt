@@ -201,6 +201,23 @@ class LocalAiEngineTest {
         assertEquals(Intent.CHAT, engine.process("我昨天收入不錯").intent)
     }
 
+
+    @Test
+    fun routesNaturalTaiwaneseStatsAndOrderDetailRequests() {
+        val engine = LocalAiEngine()
+        val expected = mapOf(
+            "我要看今天的收入" to AssistantOperation.QUERY_PERIOD_REPORT,
+            "看本週完成幾單" to AssistantOperation.QUERY_PERIOD_REPORT,
+            "看上週現金收入" to AssistantOperation.QUERY_PERIOD_REPORT,
+            "看本週工時" to AssistantOperation.QUERY_PERIOD_REPORT,
+            "看每一筆訂單的明細" to AssistantOperation.QUERY_TODAY_ORDERS
+        )
+        expected.forEach { (phrase, operation) ->
+            assertEquals(operation, engine.process(phrase).operation, phrase)
+        }
+        assertEquals(Intent.CHAT, engine.process("我今天先去跑幾個小時").intent)
+    }
+
     @Test
     fun understandsTaiwanWeekAndMonthPhrasesAndReportMetrics() {
         val engine = LocalAiEngine()
