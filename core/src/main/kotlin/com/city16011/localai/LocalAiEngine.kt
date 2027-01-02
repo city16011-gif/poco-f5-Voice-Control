@@ -331,6 +331,7 @@ class LocalAiEngine(
         } while (changed)
         if (NEGATION_PREFIXES.any(command::startsWith)) return null
         return when {
+            OP_SELF_DIAGNOSTIC.any(command::startsWith) -> AssistantOperation.RUN_SELF_DIAGNOSTIC
             OP_SHOW_REPORT.any(command::startsWith) -> AssistantOperation.SHOW_REPORT
             OP_SHOW_HOME.any(command::startsWith) -> AssistantOperation.SHOW_HOME
             OP_SHOW_COMPLETED.any(command::startsWith) -> AssistantOperation.SHOW_COMPLETED
@@ -466,6 +467,7 @@ class LocalAiEngine(
             "可不可以幫我", "可以幫我", "能不能幫我", "麻煩幫我", "請幫我",
             "幫我", "我想要", "我想", "我要"
         )
+        val OP_SELF_DIAGNOSTIC = listOf("自檢", "自我檢查", "系統自檢", "系統檢查", "檢查全部功能", "檢查所有功能", "全功能檢查")
         val OP_SHOW_REPORT = listOf(
             "看報表", "看統計", "統計頁", "我要看報表", "我想看報表", "我想看一下報表", "給我看報表", "給我看一下報表",
             "看一下報表", "打開報表", "我要看統計", "我想看統計",
