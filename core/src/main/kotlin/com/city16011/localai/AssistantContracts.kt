@@ -21,7 +21,10 @@ enum class AssistantOperation {
     SHOW_FLOATING_BALL,
     HIDE_FLOATING_BALL,
     APP_TO_BACKGROUND,
-    APP_TO_FOREGROUND
+    APP_TO_FOREGROUND,
+    QUERY_COMPLETED_ORDERS,
+    QUERY_CASH_STATS,
+    QUERY_TIRE_PRESSURE
 }
 
 data class AssistantResponse(
