@@ -168,6 +168,14 @@ class LocalAiEngineTest {
             AssistantOperation.DENY_BACKUP_OPERATION,
             engine.process("幫我備份").operation
         )
+        assertEquals(
+            AssistantOperation.DENY_BACKUP_OPERATION,
+            engine.process("選擇備份 ZIP 檔案還原").operation
+        )
+        assertEquals(
+            AssistantOperation.DENY_BACKUP_OPERATION,
+            engine.process("關閉自動備份").operation
+        )
         val casualBackupMention = engine.process("我昨天已經備份好了")
         assertEquals(Intent.CHAT, casualBackupMention.intent)
         assertNull(casualBackupMention.operation)
