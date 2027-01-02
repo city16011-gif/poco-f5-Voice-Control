@@ -12,6 +12,15 @@ Rule: **replace the decision core, preserve the APP's native hands, mouth, data 
 - `OrderStore`, OCR, report calculations, timers, backup/restore and manual controls remain APP capabilities. They are not to be rewritten as a second assistant.
 - Voice writes are limited to cash entry for an explicitly identified order and amount, followed by exact next-turn「確認」. Order-state changes, voice backup and time mutation remain denied.
 
+## Operation authorization contract
+
+- Every executable `AssistantOperation` is declared by exactly one registered skill through `SkillDescriptor.operations`; natural-language phrase matching is not used as the final authorization decision.
+- `AssistantRuntime` resolves the parsed operation to a skill only when all required capabilities and permissions are granted. Missing or ambiguous mappings produce clarification and are not dispatched.
+- `OverlayService` dispatches an operation only when the core returns `PROPOSE_SKILL`; explicit restricted operations return `DECLINE` and are routed only to the safe refusal response.
+- The current executable map covers the 25 allowed APP operations across cash-write, read-query, navigation, home-controls and settings-controls skills. The four restricted operations are APP backgrounding, order mutation, backup and time mutation.
+- Dated report questions are also resolved to the read-only period-report operation before host dispatch, so a report parser result cannot bypass the registered read permission.
+- Startup diagnostics verify every allowed operation maps to its expected skill and all restricted operations remain unavailable. Core unit tests verify operation matching fails when either capability or permission is absent, and that runtime dispatch decisions distinguish an allowed navigation action from restricted backgrounding.
+
 ## Capability crosswalk
 
 | Existing APP capability | Existing native implementation | New-core connection | Current status |
