@@ -173,13 +173,29 @@ class AssistantRuntime(
         check(started) { "Assistant runtime is not ready." }
         if (orderId.isBlank()) return null
         val warnings = ArrayList<String>()
-        if (hasCashPayment && cashCollected <= 0.0) {
+        // OCR values are untrusted input. Treat NaN / Infinity as invalid as well as
+        // zero or negative values; otherwise comparisons can silently miss bad reads.
+        val fareValid = fare.isFinite() && fare > 0.0
+        val distanceValid = distanceKm.isFinite() && distanceKm > 0.0
+        val minutesValid = ocrMinutes == null || (ocrMinutes.isFinite() && ocrMinutes > 0.0)
+        val cashValid = cashCollected.isFinite() && cashCollected >= 0.0
+
+        if (hasCashPayment && (!cashValid || cashCollected <= 0.0)) {
             warnings.add("剛辨識到現金單，記得確認收款後補登現金")
         }
-        if (fare <= 0.0 || distanceKm <= 0.0 || (ocrMinutes != null && ocrMinutes <= 0.0)) {
-            warnings.add("這筆訂單的車資、公里或時間有欄位未完整辨識，請確認懸浮卡片")
+        if (!fareValid || !distanceValid || !minutesValid) {
+            warnings.add("這筆訂單的車資、公里或時間欄位辨識異常或不完整，請確認懸浮卡片")
         }
         if (warnings.isEmpty() || !announcedOcrOrderIds.add(orderId)) return null
+        // Bound the per-session de-duplication set so long delivery sessions cannot
+        // grow memory indefinitely. Old IDs may be checked again only after eviction.
+        while (announcedOcrOrderIds.size > 512) {
+            val iterator = announcedOcrOrderIds.iterator()
+            if (iterator.hasNext()) {
+                iterator.next()
+                iterator.remove()
+            } else break
+        }
         return warnings.joinToString("。") + "。"
     }
 
