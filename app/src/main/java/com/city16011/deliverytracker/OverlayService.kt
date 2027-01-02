@@ -925,6 +925,105 @@ class OverlayService : Service() {
         }
     }
 
+    /** Read-only end-to-end health report. Hardware-dependent paths are never reported as PASS without a live signal. */
+    private fun fullSelfDiagnosticReply(): String {
+        val results = mutableListOf<String>()
+        fun add(code: String, ok: Boolean?, label: String, detail: String = "") {
+            val status = when (ok) {
+                true -> "正常"
+                false -> "故障"
+                null -> "待實機驗證"
+            }
+            results += "$code $label：$status" + if (detail.isBlank()) "" else "（$detail）"
+        }
+
+        val coreReport = runCatching { voiceAssistantCore?.runDiagnostics() }.getOrNull()
+        if (coreReport == null) {
+            add("E-CORE-01", false, "新核心診斷", "核心不存在或診斷例外")
+        } else {
+            coreReport.items.forEach { item ->
+                val code = when (item.id) {
+                    "local_ai_conversation" -> "E-SEM-01"
+                    "local_ai_navigation" -> "E-NAV-01"
+                    "local_ai_report_parser", "local_ai_report_periods" -> "E-REPORT-01"
+                    "local_ai_cash_parser" -> "E-CASH-01"
+                    "local_ai_completed_date_parser" -> "E-DATE-01"
+                    "local_ai_delivery_queries" -> "E-ORDER-01"
+                    "local_ai_mutation_guard" -> "E-SAFE-01"
+                    else -> "E-CORE-99"
+                }
+                val status = when (item.status) {
+                    com.city16011.localai.DiagnosticStatus.PASS -> "正常"
+                    com.city16011.localai.DiagnosticStatus.WARN -> "待確認"
+                    com.city16011.localai.DiagnosticStatus.FAIL -> "故障"
+                }
+                results += "$code 核心${item.message}：$status"
+            }
+        }
+
+        val prefs = getSharedPreferences("ai_background_guard", MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        val overlayAlive = root?.isAttachedToWindow == true &&
+            prefs.getBoolean("overlay_service_attached", false) &&
+            now - prefs.getLong("overlay_service_heartbeat_ms", 0L) < 8_000L
+        add("E-OVERLAY-01", overlayAlive, "懸浮球服務與視窗接線")
+
+        val micGranted = checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        add("E-VOICE-01", micGranted, "麥克風權限")
+        val recognizerAvailable = runCatching { SpeechRecognizer.isRecognitionAvailable(this) }.getOrDefault(false)
+        add("E-VOICE-02", recognizerAvailable, "系統語音辨識服務")
+        add("E-VOICE-03", speechRecognizer != null, "語音辨識器物件")
+        add("E-VOICE-04", ttsReady, "TTS 語音輸出初始化")
+        val gestureReady = prefs.getBoolean("voice_ball_gesture_ready", false)
+        add("E-VOICE-05", gestureReady, "語音球雙擊入口")
+
+        val bluetoothPermission = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+            checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        val bluetoothAdapterReady = if (!bluetoothPermission) false else runCatching {
+            (getSystemService(BLUETOOTH_SERVICE) as android.bluetooth.BluetoothManager).adapter?.isEnabled == true
+        }.getOrDefault(false)
+        add("E-BT-01", bluetoothPermission && bluetoothAdapterReady, "藍牙介面", if (!bluetoothPermission) "缺少藍牙權限" else "藍牙需開啟")
+        val bluetoothInputConnected = runCatching {
+            val manager = getSystemService(AUDIO_SERVICE) as android.media.AudioManager
+            manager.getDevices(android.media.AudioManager.GET_DEVICES_INPUTS).any {
+                it.type == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
+                    (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                        it.type == android.media.AudioDeviceInfo.TYPE_BLE_HEADSET)
+            }
+        }.getOrDefault(false)
+        add("E-BT-02", if (bluetoothInputConnected) true else null, "藍牙耳機麥克風路由", "未連接時不判定故障")
+
+        val mainActivityReady = runCatching {
+            packageManager.getActivityInfo(
+                android.content.ComponentName(this, MainActivity::class.java), 0
+            )
+        }.isSuccess
+        add("E-NAV-02", mainActivityReady, "主頁／統計／完成／設定導覽入口")
+        add("E-NAV-03", null, "統計頁實際畫面切換", "需在手機點開驗證，靜態檢查不能冒充成功")
+
+        val orderRead = runCatching { store.getAllOrders(); true }.getOrDefault(false)
+        add("E-DATA-01", orderRead, "訂單資料讀取")
+        val ocrEnabled = prefs.getBoolean("ocr_monitor_enabled", false)
+        if (!ocrEnabled) {
+            add("E-OCR-01", null, "OCR 截圖監聽", "目前未啟用")
+        } else {
+            val ocrAlive = prefs.getBoolean("ocr_monitor_active", false) &&
+                now - prefs.getLong("ocr_monitor_heartbeat_ms", 0L) < 45_000L
+            add("E-OCR-01", ocrAlive, "OCR 服務與心跳")
+        }
+        add("E-BG-01", overlayAlive, "背景懸浮服務心跳")
+        add("E-SAFE-02", coreReport?.items?.any { it.id == "local_ai_mutation_guard" && it.status == com.city16011.localai.DiagnosticStatus.PASS } == true,
+            "語音危險操作防護")
+
+        val failed = results.count { it.contains("：故障") }
+        val pending = results.count { it.contains("：待實機驗證") }
+        val passed = results.size - failed - pending
+        val heading = "全系統自檢完成。正常$passed項，故障$failed項，待實機驗證$pending項。"
+        return heading + results.joinToString("。", separator = "。")
+    }
+
     /** New core selects the operation; this adapter invokes existing APP capabilities. */
     private fun dispatchCoreOperation(
         operation: com.city16011.localai.AssistantOperation?,
@@ -932,6 +1031,10 @@ class OverlayService : Service() {
         reportQuery: com.city16011.localai.ParsedReportQuery?
     ): Boolean {
         when (operation) {
+            com.city16011.localai.AssistantOperation.RUN_SELF_DIAGNOSTIC -> {
+                speakAiMessage(fullSelfDiagnosticReply(), continueConversation = true)
+                return true
+            }
             com.city16011.localai.AssistantOperation.QUERY_TODAY_ORDERS -> {
                 speakAiMessage(todayAllOrdersReply(), continueConversation = true)
                 return true
