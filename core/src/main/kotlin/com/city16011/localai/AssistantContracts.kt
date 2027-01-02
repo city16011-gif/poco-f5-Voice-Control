@@ -24,7 +24,8 @@ enum class AssistantOperation {
     APP_TO_FOREGROUND,
     QUERY_COMPLETED_ORDERS,
     QUERY_CASH_STATS,
-    QUERY_TIRE_PRESSURE
+    QUERY_TIRE_PRESSURE,
+    PREPARE_CASH_WRITE
 }
 
 data class AssistantResponse(
