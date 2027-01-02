@@ -212,4 +212,23 @@ class LocalAiEngineTest {
         assertNull(engine.process("那個打開").operation)
     }
 
+    @Test
+    fun runtimeWarnsWhenOcrDurationIsMissing() {
+        val runtime = AssistantRuntime(
+            engine = LocalAiEngine(),
+            diagnostics = StartupDiagnostics(emptyList())
+        )
+        runtime.start()
+        val warning = runtime.observeOcrOrder(
+            orderId = "order-ocr-missing-minutes",
+            hasCashPayment = false,
+            cashCollected = 0.0,
+            fare = 85.0,
+            distanceKm = 4.2,
+            ocrMinutes = null
+        )
+        assertTrue(warning.orEmpty().contains("辨識異常或不完整"))
+        runtime.stop()
+    }
+
 }
