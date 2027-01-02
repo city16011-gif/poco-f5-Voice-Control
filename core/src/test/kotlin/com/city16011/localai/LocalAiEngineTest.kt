@@ -83,6 +83,17 @@ class LocalAiEngineTest {
         runtime.stop()
     }
 
+
+    @Test
+    fun recognizesNaturalHomeAndBiweeklyUiActions() {
+        val engine = LocalAiEngine()
+        assertEquals(AssistantOperation.EXPAND_ACTIVE_ORDERS, engine.process("展開進行中訂單").operation)
+        assertEquals(AssistantOperation.COLLAPSE_ACTIVE_ORDERS, engine.process("收起進行中訂單").operation)
+        assertEquals(AssistantOperation.OPEN_BIWEEKLY_SETTLEMENT_EDITOR, engine.process("新增雙週結算").operation)
+        assertEquals(AssistantOperation.SET_MANUAL_MODE, engine.process("手動開單").operation)
+        assertEquals(AssistantOperation.SET_MANUAL_MODE, engine.process("新增手動訂單").operation)
+    }
+
     @Test
     fun recognizesStatsPageNavigationPhrases() {
         val engine = LocalAiEngine()
