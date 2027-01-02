@@ -105,6 +105,42 @@ class LocalAiEngine(
             CompletedOrderDetail.FULL
         }
 
+    /** Resolve a single order field so the host can read only the requested value. */
+    fun parseOrderDetailField(input: String): OrderDetailField? {
+        val value = normalize(input)
+        return when {
+            listOf("完整明細", "全部明細", "完整資料", "全部資料", "詳細資料").any(value::contains) ->
+                OrderDetailField.FULL
+            listOf("專法差額", "補差額", "差額", "專法").any(value::contains) ->
+                OrderDetailField.LAW_DIFF
+            listOf("現金", "現金收款", "現金已收").any(value::contains) ->
+                OrderDetailField.CASH
+            listOf("加成", "獎勵", "小費", "bonus").any(value::contains) ->
+                OrderDetailField.BONUS
+            listOf("公里", "里程", "距離").any(value::contains) ->
+                OrderDetailField.DISTANCE
+            listOf("分鐘", "工時", "服務時間", "耗時", "時間").any(value::contains) ->
+                OrderDetailField.MINUTES
+            listOf("送達時間", "完成時間").any(value::contains) ->
+                OrderDetailField.DELIVERED_TIME
+            listOf("接單時間", "開始時間").any(value::contains) ->
+                OrderDetailField.START_TIME
+            listOf("日期", "哪一天").any(value::contains) ->
+                OrderDetailField.DATE
+            listOf("店家", "店名", "餐廳").any(value::contains) ->
+                OrderDetailField.STORE
+            listOf("付款方式", "支付方式").any(value::contains) ->
+                OrderDetailField.PAYMENT
+            listOf("狀態", "進行中", "已完成").any(value::contains) ->
+                OrderDetailField.STATUS
+            listOf("實收", "淨收入", "淨額").any(value::contains) ->
+                OrderDetailField.NET_INCOME
+            listOf("金額", "車資", "報酬", "多少錢").any(value::contains) ->
+                OrderDetailField.FARE
+            else -> null
+        }
+    }
+
     fun parseOrderOrdinal(input: String): Int? {
         val raw = Regex("""第([一二兩三四五六七八九十\d]+)筆""").find(input)?.groupValues?.getOrNull(1)
             ?: return null
@@ -405,6 +441,8 @@ class LocalAiEngine(
             OP_OPEN_BIWEEKLY_SETTLEMENT_EDITOR.any(command::startsWith) -> AssistantOperation.OPEN_BIWEEKLY_SETTLEMENT_EDITOR
             OP_OPEN_SCREENSHOT_SWAP_MODE.any(command::startsWith) -> AssistantOperation.OPEN_SCREENSHOT_SWAP_MODE
             isActiveOrdersQuery(command) -> AssistantOperation.QUERY_ACTIVE_ORDERS
+            isOrderDetailFollowUp(command) -> AssistantOperation.QUERY_ORDER_DETAILS
+            isOrderDetailsQuery(command) -> AssistantOperation.QUERY_ORDER_DETAILS
             isTodayOrdersQuery(command) -> AssistantOperation.QUERY_TODAY_ORDERS
             (OP_QUERY_COMPLETED_ORDERS.any(command::contains) || isCompletedOrderQuery(command)) ->
                 AssistantOperation.QUERY_COMPLETED_ORDERS
@@ -434,13 +472,33 @@ class LocalAiEngine(
 
     private fun isTodayOrdersQuery(command: String): Boolean {
         val hasToday = listOf("今天", "今日", "今天的", "今日的").any(command::contains)
-        val asksForAllDetails = listOf(
-            "所有訂單", "全部訂單", "所有單", "全部單",
-            "每一筆訂單", "每筆訂單", "全部訂單明細", "每一筆訂單的明細", "訂單明細全部"
-        ).any(command::contains)
-        if (!hasToday && !asksForAllDetails) return false
+        if (!hasToday) return false
         if (listOf("完成幾單", "完成幾筆", "今天完成", "今日完成").any(command::contains)) return false
-        return asksForAllDetails || listOf("今天訂單", "今日訂單", "今天的訂單", "今日的訂單").any(command::contains)
+        return listOf("所有訂單", "全部訂單", "所有單", "全部單", "今天訂單", "今日訂單", "今天的訂單", "今日的訂單")
+            .any(command::contains)
+    }
+
+    private fun isOrderDetailsQuery(command: String): Boolean {
+        val hasOrdinal = Regex("""第[一二兩三四五六七八九十\\d]+筆""").containsMatchIn(command)
+        val hasOrderReference = hasOrdinal || listOf(
+            "訂單", "每筆", "每一筆", "這筆", "那筆", "上一筆", "所有單", "全部單"
+        ).any(command::contains)
+        val hasDetailField = listOf(
+            "明細", "資料", "金額", "車資", "報酬", "收入", "實收", "淨額",
+            "公里", "里程", "距離", "分鐘", "工時", "時間", "現金",
+            "加成", "獎勵", "小費", "差額", "專法", "店家", "店名",
+            "餐廳", "狀態", "付款", "日期"
+        ).any(command::contains)
+        return hasOrderReference && hasDetailField
+    }
+
+    private fun isOrderDetailFollowUp(command: String): Boolean {
+        if (parseOrderDetailField(command) == null) return false
+        if (!listOf("那", "還有", "另外", "再查", "再看").any(command::startsWith)) return false
+        return context.toList().dropLast(1).takeLast(4).any { previous ->
+            val value = normalize(previous)
+            isOrderDetailsQuery(value) || isCompletedOrderQuery(value)
+        }
     }
 
     private fun isCompletedOrderQuery(command: String): Boolean {
