@@ -896,7 +896,9 @@ class OverlayService : Service() {
             "現金" + formatMoney(order.cashCollected) + "元"
         } else "信用卡"
         val label = dateLabel + "#" + (dayOrders.size - index)
-        return if (question.contains("差額") || question.contains("專法")) {
+        return if (voiceAssistantCore?.parseCompletedOrderDetail(question) ==
+            com.city16011.localai.CompletedOrderDetail.LAW_DIFF
+        ) {
             "${label}，本單補差額${diffText}。"
         } else {
             "${label}這筆是${order.storeName}，金額${formatMoney(order.fare)}元，${paymentText}，接單時間${startText}，送達時間${endText}，跑了${String.format(Locale.TAIWAN, "%.1f", order.distanceKm)}公里，專法補差額${diffText}。"
