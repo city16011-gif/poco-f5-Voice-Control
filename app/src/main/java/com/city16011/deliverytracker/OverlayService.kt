@@ -1156,8 +1156,11 @@ class OverlayService : Service() {
             return
         }
         val conversationalReply = semantic?.takeIf {
-            it.intent in setOf(LocalAiIntent.GREETING, LocalAiIntent.CHAT, LocalAiIntent.COMPLAINT,
-                LocalAiIntent.JOKE, LocalAiIntent.FOLLOW_UP)
+            it.intent in setOf(
+                LocalAiIntent.GREETING, LocalAiIntent.CHAT, LocalAiIntent.COMPLAINT,
+                LocalAiIntent.JOKE, LocalAiIntent.FOLLOW_UP, LocalAiIntent.CONFIRMATION,
+                LocalAiIntent.NEGATION
+            )
         }?.message
         speakAiMessage(conversationalReply ?: "這個沒設定。", continueConversation = true)
     }
