@@ -243,6 +243,15 @@ class OverlayService : Service() {
                 ensureOverlay()
                 updateBallValues()
             }
+            ACTION_OCR_ORDER_EVENT -> {
+                val orderId = intent.getStringExtra(EXTRA_OCR_ORDER_ID).orEmpty()
+                val hasCash = intent.getBooleanExtra(EXTRA_OCR_HAS_CASH, false)
+                val cashCollected = intent.getDoubleExtra(EXTRA_OCR_CASH_COLLECTED, 0.0)
+                val reminder = runCatching {
+                    voiceAssistantCore?.observeOcrOrder(orderId, hasCash, cashCollected)
+                }.getOrNull()
+                if (!reminder.isNullOrBlank()) speakAiMessage(reminder)
+            }
             ACTION_REFRESH -> {
                 ocrPreviewActive = false
                 ocrPreviewStacked = false
@@ -2710,6 +2719,10 @@ class OverlayService : Service() {
     companion object {
         const val ACTION_REFRESH = "com.city16011.deliverytracker.action.REFRESH_OVERLAY"
         const val ACTION_OCR_PREVIEW = "com.city16011.deliverytracker.action.OCR_PREVIEW"
+        const val ACTION_OCR_ORDER_EVENT = "com.city16011.deliverytracker.action.OCR_ORDER_EVENT"
+        const val EXTRA_OCR_ORDER_ID = "ocr_order_id"
+        const val EXTRA_OCR_HAS_CASH = "ocr_has_cash"
+        const val EXTRA_OCR_CASH_COLLECTED = "ocr_cash_collected"
         const val ACTION_AI_SPEAK = "com.city16011.deliverytracker.action.AI_SPEAK"
         const val ACTION_POST_UPDATE_CHECK = "com.city16011.deliverytracker.action.POST_UPDATE_CHECK"
         const val EXTRA_AI_SPEAK_TEXT = "ai_speak_text"
