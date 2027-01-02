@@ -1,0 +1,169 @@
+package com.city16011.deliverytracker
+
+import android.Manifest
+import android.app.Activity
+import android.bluetooth.BluetoothManager
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import android.speech.SpeechRecognizer
+import android.speech.tts.TextToSpeech
+import android.widget.Toast
+import androidx.core.content.ContextCompat
+import java.util.Locale
+
+/**
+ * APP 每次建立新的前景工作階段時執行一次。
+ * 每個功能各自檢查，新增模組時可在此擴充，不要求 APP 長時間停留前景。
+ * 不啟動麥克風、不建立收音工作階段。
+ */
+internal object StartupSelfCheck {
+    private const val PREFS = "ai_background_guard"
+    private const val KEY_OCR_ENABLED = "ocr_monitor_enabled"
+    private const val KEY_OCR_ACTIVE = "ocr_monitor_active"
+    private const val KEY_OCR_HEARTBEAT = "ocr_monitor_heartbeat_ms"
+    private const val KEY_OVERLAY_HEARTBEAT = "overlay_service_heartbeat_ms"
+    private const val KEY_OVERLAY_ATTACHED = "overlay_service_attached"
+    private const val HEALTHY_WINDOW_MS = 45_000L
+
+    fun run(activity: Activity) {
+        val context = activity.applicationContext
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        val problems = mutableListOf<String>()
+        val recovered = mutableListOf<String>()
+
+        val overlayPermission = Settings.canDrawOverlays(context)
+        val overlayWasHealthy =
+            prefs.getBoolean(KEY_OVERLAY_ATTACHED, false) &&
+                now - prefs.getLong(KEY_OVERLAY_HEARTBEAT, 0L) < 8_000L
+        if (overlayPermission) {
+            runCatching {
+                ContextCompat.startForegroundService(
+                    context,
+                    Intent(context, OverlayService::class.java).apply {
+                        action = OverlayService.ACTION_REFRESH
+                    }
+                )
+            }.onFailure {
+                problems += "V01 懸浮球服務啟動失敗"
+            }
+        } else {
+            problems += "V01 尚未授予懸浮窗權限，懸浮球無法顯示"
+        }
+
+        val microphoneGranted =
+            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+                android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (!microphoneGranted) {
+            problems += "V03 麥克風權限未開，語音球無法收音"
+        } else if (!SpeechRecognizer.isRecognitionAvailable(context)) {
+            problems += "V04 手機沒有可用的系統語音辨識服務"
+        } else {
+            runCatching {
+                SpeechRecognizer.createSpeechRecognizer(context).destroy()
+            }.onFailure {
+                problems += "V05 系統語音辨識器無法建立"
+            }
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val bluetoothGranted =
+                ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) ==
+                    android.content.pm.PackageManager.PERMISSION_GRANTED
+            if (!bluetoothGranted) {
+                problems += "B01 藍牙安全帽權限未開，語音會改用手機麥克風"
+            } else {
+                val adapterAvailable = runCatching {
+                    (context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter != null
+                }.getOrDefault(false)
+                if (!adapterAvailable) {
+                    problems += "B02 手機藍牙功能目前不可用，語音會改用手機麥克風"
+                }
+            }
+        }
+
+        val ocrEnabled = prefs.getBoolean(KEY_OCR_ENABLED, false)
+        val ocrPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Manifest.permission.READ_MEDIA_IMAGES
+        } else {
+            Manifest.permission.READ_EXTERNAL_STORAGE
+        }
+        val ocrPermissionGranted =
+            ContextCompat.checkSelfPermission(context, ocrPermission) ==
+                android.content.pm.PackageManager.PERMISSION_GRANTED
+        val ocrWasHealthy =
+            prefs.getBoolean(KEY_OCR_ACTIVE, false) &&
+                now - prefs.getLong(KEY_OCR_HEARTBEAT, 0L) < HEALTHY_WINDOW_MS
+
+        if (ocrEnabled) {
+            if (!ocrPermissionGranted) {
+                problems += "O01 截圖監聽的相簿權限已失效"
+            } else {
+                runCatching {
+                    ContextCompat.startForegroundService(
+                        context,
+                        Intent(context, AutoScreenshotOcrService::class.java)
+                    )
+                }.onFailure {
+                    problems += "O02 截圖監聽服務啟動失敗"
+                }
+            }
+        }
+
+        // 等服務完成 onStartCommand、註冊監聽器並寫入心跳後再判斷。
+        Handler(Looper.getMainLooper()).postDelayed({
+            if (!activity.isFinishing && !activity.isDestroyed) {
+                val checkTime = System.currentTimeMillis()
+                val overlayHealthy =
+                    prefs.getBoolean(KEY_OVERLAY_ATTACHED, false) &&
+                        checkTime - prefs.getLong(KEY_OVERLAY_HEARTBEAT, 0L) < 8_000L
+                if (overlayPermission && !overlayHealthy) {
+                    problems += "V02 懸浮球服務沒有正常回報狀態"
+                } else if (overlayHealthy && !overlayWasHealthy) {
+                    recovered += "懸浮球服務已重新恢復"
+                }
+
+                if (ocrEnabled && ocrPermissionGranted) {
+                    val ocrHealthy =
+                        prefs.getBoolean(KEY_OCR_ACTIVE, false) &&
+                            checkTime - prefs.getLong(KEY_OCR_HEARTBEAT, 0L) < HEALTHY_WINDOW_MS
+                    if (!ocrHealthy) {
+                        problems += "O03 截圖監聽重新啟動後仍未正常回報"
+                    } else if (!ocrWasHealthy) {
+                        recovered += "截圖監聽已重新恢復"
+                    }
+                }
+
+                val messages = recovered + problems
+                if (messages.isNotEmpty()) {
+                    val report = messages.joinToString("。")
+                    Toast.makeText(context, "助手自檢：$report", Toast.LENGTH_LONG).show()
+                    speakReport(context, report)
+                }
+            }
+        }, 2_500L)
+    }
+
+    private fun speakReport(context: Context, report: String) {
+        var engine: TextToSpeech? = null
+        engine = TextToSpeech(context) { status ->
+            val tts = engine ?: return@TextToSpeech
+            if (status != TextToSpeech.SUCCESS) {
+                tts.shutdown()
+                return@TextToSpeech
+            }
+            val languageResult = tts.setLanguage(Locale.TAIWAN)
+            if (languageResult == TextToSpeech.LANG_MISSING_DATA ||
+                languageResult == TextToSpeech.LANG_NOT_SUPPORTED
+            ) {
+                tts.setLanguage(Locale.TRADITIONAL_CHINESE)
+            }
+            tts.speak("助手自我檢查。$report。", TextToSpeech.QUEUE_FLUSH, null, "startup_self_check")
+            Handler(Looper.getMainLooper()).postDelayed({ tts.shutdown() }, 15_000L)
+        }
+    }
+}
