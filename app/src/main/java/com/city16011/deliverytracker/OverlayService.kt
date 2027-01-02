@@ -1091,7 +1091,9 @@ class OverlayService : Service() {
         val waitingCompletedDate = pendingCompletedDate?.takeIf {
             System.currentTimeMillis() - pendingCompletedDateAtMs <= 30_000L
         }
-        if (waitingCompletedDate != null && completedOrdinal != null) {
+        if (waitingCompletedDate != null && completedOrdinal != null &&
+            semantic?.operation == null && amount == null
+        ) {
             pendingCompletedDate = null
             pendingCompletedDateAtMs = 0L
             speakAiMessage(completedOrderReply(text, waitingCompletedDate), continueConversation = true)
