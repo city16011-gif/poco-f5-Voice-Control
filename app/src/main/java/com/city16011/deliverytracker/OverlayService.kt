@@ -1056,12 +1056,14 @@ class OverlayService : Service() {
             return
         }
 
-        val completedFollowUp = runCatching {
-            voiceAssistantCore?.resolveCompletedOrderFollowUp(rawText, System.currentTimeMillis())
-        }.getOrNull()
-        if (completedFollowUp != null && semantic?.operation == null && amount == null) {
-            speakAiMessage(completedOrderReply(rawText, completedFollowUp.date), continueConversation = true)
-            return
+        if (semantic?.operation == null && amount == null) {
+            val completedFollowUp = runCatching {
+                voiceAssistantCore?.resolveCompletedOrderFollowUp(rawText, System.currentTimeMillis())
+            }.getOrNull()
+            if (completedFollowUp != null) {
+                speakAiMessage(completedOrderReply(rawText, completedFollowUp.date), continueConversation = true)
+                return
+            }
         }
 
 
