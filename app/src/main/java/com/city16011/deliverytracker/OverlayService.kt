@@ -988,6 +988,12 @@ class OverlayService : Service() {
                 speakAiMessage(todayStatsReply(utterance), continueConversation = true)
                 return true
             }
+            com.city16011.localai.AssistantOperation.DENY_ORDER_MUTATION,
+            com.city16011.localai.AssistantOperation.DENY_BACKUP_OPERATION,
+            com.city16011.localai.AssistantOperation.DENY_TIME_MUTATION -> {
+                speakAiMessage("這個沒設定。", continueConversation = true)
+                return true
+            }
             else -> Unit
         }
 
@@ -1174,10 +1180,6 @@ class OverlayService : Service() {
             return
         }
 
-        if (text.contains("備份") && !text.contains("還原")) {
-            speakAiMessage("這個沒設定。", continueConversation = true)
-            return
-        }
         val completedOrdinal = extractCashOrdinal(text)
         val waitingCompletedDate = pendingCompletedDate?.takeIf {
             System.currentTimeMillis() - pendingCompletedDateAtMs <= 30_000L
@@ -1194,30 +1196,7 @@ class OverlayService : Service() {
         }
 
 
-        if (text.contains("重設時間") || text.contains("重置時間") ||
-            text.contains("重設時間戳") || text.contains("重置時間戳")
-        ) {
-            speakAiMessage("這個沒設定。", continueConversation = true)
-            return
-        }
 
-        val orderAction = when {
-            text.contains("取消訂單") || text.contains("取消這筆") ||
-                (text.contains("取消") && text.contains("第")) -> PendingOrderAction.CANCEL
-            text.contains("已取餐") || text.contains("標記取餐") || text.contains("取餐狀態") ||
-                (text.contains("取餐") && text.contains("第") && !text.contains("時間") && !text.contains("幾點")) -> PendingOrderAction.MARK_PICKED_UP
-            text.contains("完成訂單") || text.contains("完成這筆") || text.contains("標記完成") || text.contains("送達") ||
-                (text.contains("完成") && text.contains("第")) -> PendingOrderAction.MARK_DELIVERED
-            else -> null
-        }
-        if (text.contains("改狀態") || text.contains("修改狀態")) {
-            speakAiMessage("請重新說明第幾筆，以及要標記取餐、完成或取消。", continueConversation = true)
-            return
-        }
-        if (orderAction != null) {
-            speakAiMessage("這個沒設定。", continueConversation = true)
-            return
-        }
 
         if (semantic?.proposedSkillId == "cash_write" &&
             semantic.operation == com.city16011.localai.AssistantOperation.PREPARE_CASH_WRITE
