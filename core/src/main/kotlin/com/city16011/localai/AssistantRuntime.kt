@@ -52,16 +52,19 @@ class AssistantRuntime(
         val previousTopic = conversationState.resolveFollowUp()
         conversationState.remember(request.text)
         val result = engine.process(request.text)
-        val restrictedOperation = result.operation in setOf(
+        val operation = result.operation ?: if (
+            result.intent == Intent.QUESTION && reportQueryParser.parse(request.text) != null
+        ) AssistantOperation.QUERY_PERIOD_REPORT else null
+        val restrictedOperation = operation in setOf(
             AssistantOperation.APP_TO_BACKGROUND,
             AssistantOperation.DENY_ORDER_MUTATION,
             AssistantOperation.DENY_BACKUP_OPERATION,
             AssistantOperation.DENY_TIME_MUTATION
         )
-        val match = if (result.intent == Intent.COMMAND && result.operation != null && !restrictedOperation) {
-            skillRegistry.matchForOperation(result.operation, capabilities, grantedPermissions)
-        } else if (result.intent == Intent.COMMAND && result.operation == null) {
-            skillRegistry.matchForText(request.text, capabilities, grantedPermissions)
+        val match = if (result.intent == Intent.COMMAND && operation != null && !restrictedOperation) {
+            skillRegistry.matchForOperation(operation, capabilities, grantedPermissions)
+        } else if (result.intent == Intent.QUESTION && operation == AssistantOperation.QUERY_PERIOD_REPORT) {
+            skillRegistry.matchForOperation(operation, capabilities, grantedPermissions)
         } else {
             SkillMatch(null)
         }
@@ -92,7 +95,7 @@ class AssistantRuntime(
             decision = decision,
             proposedSkillId = if (decision.nextStep == NextStep.PROPOSE_SKILL) match.skill?.id else null,
             clarificationOptions = match.ambiguousSkillIds,
-            operation = result.operation,
+            operation = operation,
             proposedSkill = if (decision.nextStep == NextStep.PROPOSE_SKILL) match.skill else null
         )
     }
