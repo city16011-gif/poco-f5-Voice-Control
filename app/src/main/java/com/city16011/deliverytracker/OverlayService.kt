@@ -1238,6 +1238,15 @@ class OverlayService : Service() {
                 )
                 return true
             }
+            com.city16011.localai.AssistantOperation.OPEN_BIWEEKLY_SETTLEMENT_EDITOR -> {
+                val opened = openMainActivity(1, voiceAction = EXTRA_ACTION_OPEN_BIWEEKLY_SETTLEMENT_EDITOR)
+                speakAiMessage(
+                    if (opened) "好，已開啟本期雙週資料輸入；資料確認後再按結算。"
+                    else "目前無法開啟雙週資料輸入。",
+                    continueConversation = true
+                )
+                return true
+            }
             com.city16011.localai.AssistantOperation.OPEN_SCREENSHOT_SWAP_MODE -> {
                 val opened = openMainActivity(0, voiceAction = EXTRA_ACTION_OPEN_SCREENSHOT_SWAP_MODE)
                 speakAiMessage(
@@ -1319,6 +1328,16 @@ class OverlayService : Service() {
         }
 
         when (operation) {
+            com.city16011.localai.AssistantOperation.EXPAND_ACTIVE_ORDERS -> {
+                val opened = openMainActivity(0, voiceAction = EXTRA_ACTION_EXPAND_ACTIVE_ORDERS)
+                speakAiMessage(if (opened) "好，已展開進行中訂單。" else "目前無法展開訂單清單。", continueConversation = true)
+                return true
+            }
+            com.city16011.localai.AssistantOperation.COLLAPSE_ACTIVE_ORDERS -> {
+                val opened = openMainActivity(0, voiceAction = EXTRA_ACTION_COLLAPSE_ACTIVE_ORDERS)
+                speakAiMessage(if (opened) "好，已收起進行中訂單。" else "目前無法收起訂單清單。", continueConversation = true)
+                return true
+            }
             com.city16011.localai.AssistantOperation.SHOW_FLOATING_BALL -> {
                 appIsVisible = false
                 root?.visibility = View.VISIBLE
@@ -3180,6 +3199,9 @@ class OverlayService : Service() {
         const val EXTRA_ACTION_OPEN_TIRE_PRESSURE_EDITOR = "OPEN_TIRE_PRESSURE_EDITOR"
         const val EXTRA_ACTION_OPEN_TOTAL_INCOME_EDITOR = "OPEN_TOTAL_INCOME_EDITOR"
         const val EXTRA_ACTION_OPEN_BIWEEKLY_DRAWER = "OPEN_BIWEEKLY_DRAWER"
+        const val EXTRA_ACTION_OPEN_BIWEEKLY_SETTLEMENT_EDITOR = "OPEN_BIWEEKLY_SETTLEMENT_EDITOR"
+        const val EXTRA_ACTION_EXPAND_ACTIVE_ORDERS = "EXPAND_ACTIVE_ORDERS"
+        const val EXTRA_ACTION_COLLAPSE_ACTIVE_ORDERS = "COLLAPSE_ACTIVE_ORDERS"
         const val EXTRA_ACTION_OPEN_SCREENSHOT_SWAP_MODE = "OPEN_SCREENSHOT_SWAP_MODE"
         const val EXTRA_SHOW_DIAGNOSTIC = "show_self_diagnostic"
         const val ACTION_RUN_SELF_DIAGNOSTIC = "com.city16011.deliverytracker.action.RUN_SELF_DIAGNOSTIC"
