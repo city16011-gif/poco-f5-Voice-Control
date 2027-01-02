@@ -138,4 +138,55 @@ class LocalAiEngineTest {
         )
         assertTrue(engine.process("你好").intent == Intent.GREETING)
     }
+    @Test
+    fun runtimeFlagsInvalidOcrNumbersAndDeduplicatesPerOrder() {
+        val runtime = AssistantRuntime(
+            engine = LocalAiEngine(),
+            diagnostics = StartupDiagnostics(emptyList())
+        )
+        assertTrue(runtime.start().coreReady)
+
+        val first = runtime.observeOcrOrder(
+            orderId = "order-ocr-1",
+            hasCashPayment = true,
+            cashCollected = 0.0,
+            fare = Double.NaN,
+            distanceKm = 0.0,
+            ocrMinutes = Double.POSITIVE_INFINITY
+        )
+        assertTrue(first.orEmpty().contains("現金單"))
+        assertTrue(first.orEmpty().contains("辨識異常或不完整"))
+        assertNull(
+            runtime.observeOcrOrder(
+                orderId = "order-ocr-1",
+                hasCashPayment = true,
+                cashCollected = 0.0,
+                fare = 0.0,
+                distanceKm = 0.0,
+                ocrMinutes = null
+            )
+        )
+        runtime.stop()
+    }
+
+    @Test
+    fun runtimeDoesNotWarnForValidOcrOrder() {
+        val runtime = AssistantRuntime(
+            engine = LocalAiEngine(),
+            diagnostics = StartupDiagnostics(emptyList())
+        )
+        runtime.start()
+        assertNull(
+            runtime.observeOcrOrder(
+                orderId = "order-ocr-valid",
+                hasCashPayment = false,
+                cashCollected = 0.0,
+                fare = 85.0,
+                distanceKm = 4.2,
+                ocrMinutes = 18.0
+            )
+        )
+        runtime.stop()
+    }
+
 }
