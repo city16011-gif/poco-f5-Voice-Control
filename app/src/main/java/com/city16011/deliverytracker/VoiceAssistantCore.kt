@@ -36,6 +36,61 @@ internal class VoiceAssistantCore {
                 triggerPhrases = setOf("填現金", "補填現金", "現金單填", "現金填", "填入現金", "輸入現金", "登記現金", "記錄現金", "現金記錄", "填第", "補第", "填入第", "輸入第", "登記第")
             )
         )
+        register(
+            SkillDescriptor(
+                id = "delivery_read_query",
+                version = 1,
+                description = "查詢訂單、統計、完成紀錄與胎壓資料",
+                requiredCapabilities = setOf("delivery-read-query"),
+                requiredPermissions = setOf("app-data-read"),
+                triggerPhrases = setOf(
+                    "看今天所有訂單", "查看目前進行中訂單", "進行中訂單", "查完成單",
+                    "看完成單", "完成訂單有哪些", "今天現金收入", "本週現金收入",
+                    "上週收入", "本月收入", "上個月收入", "今天收入", "本週完成幾單",
+                    "平均每公里", "總公里", "接單時間", "查胎壓", "胎壓多少"
+                )
+            )
+        )
+        register(
+            SkillDescriptor(
+                id = "app_navigation",
+                version = 1,
+                description = "切換外送助手頁面與懸浮球顯示",
+                requiredCapabilities = setOf("app-navigation"),
+                requiredPermissions = setOf("app-page-navigation"),
+                triggerPhrases = setOf(
+                    "看主頁", "回到主頁", "看統計", "統計頁", "看完成頁",
+                    "看完成單", "看設定", "設定頁", "顯示懸浮球", "收起懸浮球",
+                    "回到桌面", "打開外送助手"
+                )
+            )
+        )
+        register(
+            SkillDescriptor(
+                id = "app_home_controls",
+                version = 1,
+                description = "操作主頁模式與截圖工具入口",
+                requiredCapabilities = setOf("app-navigation", "delivery-monitoring"),
+                requiredPermissions = setOf("app-page-navigation", "app-data-monitor"),
+                triggerPhrases = setOf(
+                    "切到外送模式", "切換手動模式", "互換夾疊截圖",
+                    "開始監聽截圖", "監聽新截圖", "重新讀取截圖", "重載截圖"
+                )
+            )
+        )
+        register(
+            SkillDescriptor(
+                id = "app_settings_controls",
+                version = 1,
+                description = "開啟既有設定與統計編輯介面",
+                requiredCapabilities = setOf("app-navigation"),
+                requiredPermissions = setOf("app-page-navigation"),
+                triggerPhrases = setOf(
+                    "設定專法參數", "編輯專法參數", "設定胎壓", "設定前後輪胎壓",
+                    "修改總收入", "編輯總收入", "查看雙週結算", "打開雙週結算"
+                )
+            )
+        )
     }
 
     private val runtime = AssistantRuntime(
