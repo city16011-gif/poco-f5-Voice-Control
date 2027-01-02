@@ -91,7 +91,7 @@ class ReportQueryParser {
         Instant.ofEpochMilli(nowEpochMs - 4L * 60L * 60L * 1000L).atZone(zone).toLocalDate()
 
     private fun parseExplicitDate(value: String, today: LocalDate): LocalDate? {
-        val match = Regex("""(?:(\\d{4})[年/-])?(\\d{1,2})[月/-](\\d{1,2})(?:日|號|号)?""").find(value)
+        val match = Regex("""(?:(\d{4})[年/-])?(\d{1,2})[月/-](\d{1,2})(?:日|號|号)?""").find(value)
             ?: return null
         val yearText = match.groupValues[1]
         val month = match.groupValues[2].toIntOrNull() ?: return null
