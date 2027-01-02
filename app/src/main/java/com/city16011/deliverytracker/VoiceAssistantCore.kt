@@ -32,7 +32,7 @@ internal class VoiceAssistantCore {
                 requiredPermissions = setOf("cash-write-confirmation"),
                 hasSideEffects = true,
                 requiresExplicitConfirmation = true,
-                triggerPhrases = setOf("填現金", "補填現金", "現金單填", "現金填", "填入現金", "輸入現金", "登記現金", "填第", "補第")
+                triggerPhrases = setOf("填現金", "補填現金", "現金單填", "現金填", "填入現金", "輸入現金", "登記現金", "記錄現金", "現金記錄", "填第", "補第", "填入第", "輸入第", "登記第")
             )
         )
     }
