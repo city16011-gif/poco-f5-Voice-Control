@@ -500,7 +500,7 @@ class LocalAiEngine(
             "打開app", "開啟app", "把app打開", "app打開", "app開啟",
             "回到app", "打開外送助手", "開啟外送助手", "顯示app"
         )
-        val APP_OPERATION_REQUESTS = OP_SHOW_REPORT + OP_SHOW_HOME + OP_SHOW_COMPLETED +
+        val APP_OPERATION_REQUESTS = OP_SELF_DIAGNOSTIC + OP_SHOW_REPORT + OP_SHOW_HOME + OP_SHOW_COMPLETED +
             OP_SHOW_SETTINGS + OP_SHOW_FLOATING_BALL + OP_HIDE_FLOATING_BALL +
             OP_APP_TO_BACKGROUND + OP_APP_TO_FOREGROUND
         val COMMAND_PREFIXES = listOf(
