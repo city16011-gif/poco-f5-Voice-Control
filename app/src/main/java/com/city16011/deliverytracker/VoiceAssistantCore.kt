@@ -9,6 +9,7 @@ import com.city16011.localai.DiagnosticItem
 import com.city16011.localai.DiagnosticStatus
 import com.city16011.localai.InputSource
 import com.city16011.localai.LocalAiEngine
+import com.city16011.localai.ParsedReportQuery
 import com.city16011.localai.SkillDescriptor
 import com.city16011.localai.SkillRegistry
 import com.city16011.localai.StartupDiagnostics
@@ -66,6 +67,10 @@ internal class VoiceAssistantCore {
                 source = InputSource.SPEECH
             )
         )
+
+    /** New core extracts report intent/date; APP host performs read-only data access. */
+    fun parseReportQuery(text: String, nowEpochMs: Long): ParsedReportQuery? =
+        runtime.parseReportQuery(text, nowEpochMs)
 
     fun prepareCashWrite(orderId: String, ordinal: Int, amount: Double, nowEpochMs: Long): Boolean {
         val target = cashTarget(orderId, ordinal, amount)
