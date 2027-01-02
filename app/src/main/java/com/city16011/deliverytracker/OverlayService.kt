@@ -1178,7 +1178,7 @@ class OverlayService : Service() {
             com.city16011.localai.AssistantOperation.QUERY_CASH_STATS -> {
                 val periodQuery = voiceAssistantCore?.parsePeriodReportQuery(utterance, System.currentTimeMillis())
                 val reply = reportQuery?.let(::dateReportReply) ?: periodQuery?.let(::todayStatsReply)
-                    ?: "這個沒設定。"
+                    ?: "我有接到你要查現金統計，但日期或統計範圍還不夠明確。你要查今天、本週還是上週？"
                 speakAiMessage(reply, continueConversation = true)
                 return true
             }
@@ -1195,13 +1195,17 @@ class OverlayService : Service() {
             com.city16011.localai.AssistantOperation.PREPARE_CASH_WRITE -> return false
             com.city16011.localai.AssistantOperation.QUERY_PERIOD_REPORT -> {
                 val periodQuery = voiceAssistantCore?.parsePeriodReportQuery(utterance, System.currentTimeMillis())
-                speakAiMessage(periodQuery?.let(::todayStatsReply) ?: "這個沒設定。", continueConversation = true)
+                speakAiMessage(
+                    periodQuery?.let(::todayStatsReply)
+                        ?: "我知道你要看統計，請告訴我要查今天、本週、上週、本月或上個月。",
+                    continueConversation = true
+                )
                 return true
             }
             com.city16011.localai.AssistantOperation.DENY_ORDER_MUTATION,
             com.city16011.localai.AssistantOperation.DENY_BACKUP_OPERATION,
             com.city16011.localai.AssistantOperation.DENY_TIME_MUTATION -> {
-                speakAiMessage("這個沒設定。", continueConversation = true)
+                speakAiMessage("這項操作目前不允許透過語音執行，APP 資料不會被修改。", continueConversation = true)
                 return true
             }
             else -> Unit
@@ -1232,7 +1236,24 @@ class OverlayService : Service() {
                 return true
             }
             com.city16011.localai.AssistantOperation.APP_TO_BACKGROUND -> {
-                speakAiMessage("這個沒設定。", continueConversation = true)
+                val movedToHome = runCatching {
+                    appIsVisible = false
+                    dismissImagePopup()
+                    root?.visibility = View.VISIBLE
+                    val homeIntent = Intent(Intent.ACTION_MAIN).apply {
+                        addCategory(Intent.CATEGORY_HOME)
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    startActivity(homeIntent)
+                    true
+                }.onFailure {
+                    Log.e("VoiceNavigation", "Unable to move delivery app to background", it)
+                }.getOrDefault(false)
+                speakAiMessage(
+                    if (movedToHome) "好，外送助手已退到背景，懸浮球會留在畫面上。"
+                    else "目前無法把外送助手退到背景。",
+                    continueConversation = true
+                )
                 return true
             }
             else -> Unit
