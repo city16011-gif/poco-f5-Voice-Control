@@ -161,6 +161,10 @@ class LocalAiEngineTest {
             AssistantOperation.QUERY_TODAY_ORDERS,
             engine.process("看今天所有訂單").operation
         )
+        assertEquals(
+            AssistantOperation.QUERY_TODAY_ORDERS,
+            engine.process("看每一筆訂單的明細").operation
+        )
         val activeOrders = engine.process("查看目前進行中訂單")
         assertEquals(Intent.COMMAND, activeOrders.intent)
         assertEquals(AssistantOperation.QUERY_ACTIVE_ORDERS, activeOrders.operation)
