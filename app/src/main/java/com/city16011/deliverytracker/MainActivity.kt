@@ -717,6 +717,12 @@ class MainActivity : AppCompatActivity() {
             }
             OverlayService.EXTRA_ACTION_OPEN_LAW_CONFIG_EDITOR -> showEditLawConfigDialog()
             OverlayService.EXTRA_ACTION_OPEN_TIRE_PRESSURE_EDITOR -> showEditTirePressureDialog()
+            OverlayService.EXTRA_ACTION_OPEN_TOTAL_INCOME_EDITOR -> showEditTotalIncomeDialog()
+            OverlayService.EXTRA_ACTION_OPEN_BIWEEKLY_DRAWER -> {
+                currentTab = 1
+                drawerExpanded = true
+                renderCurrentTab()
+            }
         }
     }
 
