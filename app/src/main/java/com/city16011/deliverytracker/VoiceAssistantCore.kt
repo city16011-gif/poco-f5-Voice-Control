@@ -43,6 +43,7 @@ internal class VoiceAssistantCore {
                 operations = setOf(
                     com.city16011.localai.AssistantOperation.QUERY_COMPLETED_ORDERS,
                     com.city16011.localai.AssistantOperation.QUERY_TODAY_ORDERS,
+                    com.city16011.localai.AssistantOperation.QUERY_ORDER_DETAILS,
                     com.city16011.localai.AssistantOperation.QUERY_ACTIVE_ORDERS,
                     com.city16011.localai.AssistantOperation.QUERY_CASH_STATS,
                     com.city16011.localai.AssistantOperation.QUERY_TIRE_PRESSURE,
@@ -53,7 +54,7 @@ internal class VoiceAssistantCore {
                 requiredCapabilities = setOf("delivery-read-query"),
                 requiredPermissions = setOf("app-data-read"),
                 triggerPhrases = setOf(
-                    "看今天所有訂單", "查看目前進行中訂單", "進行中訂單", "查完成單",
+                    "看今天所有訂單", "看每一筆訂單的明細", "查看目前進行中訂單", "進行中訂單", "查完成單",
                     "完成訂單有哪些", "今天完成幾單", "今天現金收入", "本週現金收入",
                     "上週收入", "本月收入", "上個月收入", "今天收入", "本週完成幾單",
                     "平均每公里", "總公里", "接單時間", "查胎壓", "胎壓多少"
@@ -257,7 +258,7 @@ internal class VoiceAssistantCore {
                         "本週現金收入" to com.city16011.localai.AssistantOperation.QUERY_PERIOD_REPORT,
                         "查完成單" to com.city16011.localai.AssistantOperation.QUERY_COMPLETED_ORDERS,
                         "看今天所有訂單" to com.city16011.localai.AssistantOperation.QUERY_TODAY_ORDERS,
-                        "看每一筆訂單的明細" to com.city16011.localai.AssistantOperation.QUERY_TODAY_ORDERS,
+                        "看每一筆訂單的明細" to com.city16011.localai.AssistantOperation.QUERY_ORDER_DETAILS,
                         "查看目前進行中訂單" to com.city16011.localai.AssistantOperation.QUERY_ACTIVE_ORDERS,
                         "幫我備份" to com.city16011.localai.AssistantOperation.DENY_BACKUP_OPERATION,
                         "重設接單時間" to com.city16011.localai.AssistantOperation.DENY_TIME_MUTATION
@@ -293,6 +294,7 @@ internal class VoiceAssistantCore {
                         com.city16011.localai.AssistantOperation.PREPARE_CASH_WRITE to "cash_write",
                         com.city16011.localai.AssistantOperation.QUERY_COMPLETED_ORDERS to "delivery_read_query",
                         com.city16011.localai.AssistantOperation.QUERY_TODAY_ORDERS to "delivery_read_query",
+                        com.city16011.localai.AssistantOperation.QUERY_ORDER_DETAILS to "delivery_read_query",
                         com.city16011.localai.AssistantOperation.QUERY_ACTIVE_ORDERS to "delivery_read_query",
                         com.city16011.localai.AssistantOperation.QUERY_CASH_STATS to "delivery_read_query",
                         com.city16011.localai.AssistantOperation.QUERY_TIRE_PRESSURE to "delivery_read_query",
@@ -373,6 +375,8 @@ internal class VoiceAssistantCore {
     fun parseOrderOrdinal(text: String): Int? = runtime.parseOrderOrdinal(text)
 
     fun parseCompletedOrderDetail(text: String) = runtime.parseCompletedOrderDetail(text)
+
+    fun parseOrderDetailField(text: String) = runtime.parseOrderDetailField(text)
 
     fun parseCompletedDate(text: String, nowEpochMs: Long): String? = runtime.parseCompletedDate(text, nowEpochMs)
 
