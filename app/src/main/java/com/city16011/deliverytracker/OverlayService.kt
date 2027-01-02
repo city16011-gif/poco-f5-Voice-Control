@@ -733,7 +733,8 @@ class OverlayService : Service() {
                 start = Calendar.getInstance(Locale.TAIWAN).apply {
                     timeInMillis = System.currentTimeMillis()
                     set(Calendar.DAY_OF_MONTH, 1)
-                    set(Calendar.HOUR_OF_DAY, 0)
+                    // APP reporting follows the same 04:00 Uber-day boundary as OrderStore.
+                    set(Calendar.HOUR_OF_DAY, 4)
                     set(Calendar.MINUTE, 0)
                     set(Calendar.SECOND, 0)
                     set(Calendar.MILLISECOND, 0)
@@ -748,7 +749,8 @@ class OverlayService : Service() {
                 end = Calendar.getInstance(Locale.TAIWAN).apply {
                     timeInMillis = System.currentTimeMillis()
                     set(Calendar.DAY_OF_MONTH, 1)
-                    set(Calendar.HOUR_OF_DAY, 0)
+                    // APP reporting follows the same 04:00 Uber-day boundary as OrderStore.
+                    set(Calendar.HOUR_OF_DAY, 4)
                     set(Calendar.MINUTE, 0)
                     set(Calendar.SECOND, 0)
                     set(Calendar.MILLISECOND, 0)
@@ -973,6 +975,12 @@ class OverlayService : Service() {
             prefs.getBoolean("overlay_service_attached", false) &&
             now - prefs.getLong("overlay_service_heartbeat_ms", 0L) < 8_000L
         add("E-OVERLAY-01", overlayAlive, "懸浮球服務與視窗接線")
+        add(
+            "E-CORE-02",
+            voiceAssistantCore?.isReady() == true,
+            "新核心執行個體與 APP 接線",
+            "確認核心已啟動且仍處於可接收語音／OCR 事件狀態"
+        )
 
         val micGranted = checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) ==
             android.content.pm.PackageManager.PERMISSION_GRANTED
