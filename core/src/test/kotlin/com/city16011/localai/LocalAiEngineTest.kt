@@ -48,6 +48,41 @@ class LocalAiEngineTest {
         )
     }
 
+
+    @Test
+    fun runtimeRequiresOperationSkillAndDeclinesRestrictedBackgroundAction() {
+        val registry = SkillRegistry().apply {
+            register(
+                SkillDescriptor(
+                    id = "app_navigation",
+                    version = 1,
+                    description = "APP 頁面導覽",
+                    requiredCapabilities = setOf("app-navigation"),
+                    requiredPermissions = setOf("app-page-navigation"),
+                    operations = setOf(AssistantOperation.SHOW_REPORT)
+                )
+            )
+        }
+        val runtime = AssistantRuntime(
+            engine = LocalAiEngine(),
+            diagnostics = StartupDiagnostics(emptyList()),
+            capabilities = setOf("app-navigation"),
+            skillRegistry = registry,
+            grantedPermissions = setOf("app-page-navigation")
+        )
+        runtime.start()
+
+        val allowed = runtime.handle(AssistantRequest("看統計", "test-session"))
+        assertEquals(AssistantOperation.SHOW_REPORT, allowed.operation)
+        assertEquals(NextStep.PROPOSE_SKILL, allowed.decision.nextStep)
+        assertEquals("app_navigation", allowed.proposedSkillId)
+
+        val denied = runtime.handle(AssistantRequest("回到桌面", "test-session"))
+        assertEquals(AssistantOperation.APP_TO_BACKGROUND, denied.operation)
+        assertEquals(NextStep.DECLINE, denied.decision.nextStep)
+        runtime.stop()
+    }
+
     @Test
     fun recognizesStatsPageNavigationPhrases() {
         val engine = LocalAiEngine()
