@@ -1007,12 +1007,19 @@ class OverlayService : Service() {
         val orderRead = runCatching { store.getAllOrders(); true }.getOrDefault(false)
         add("E-DATA-01", orderRead, "訂單資料讀取")
         val ocrEnabled = prefs.getBoolean("ocr_monitor_enabled", false)
-        if (!ocrEnabled) {
-            add("E-OCR-01", null, "OCR 截圖監聽", "目前未啟用")
-        } else {
-            val ocrAlive = prefs.getBoolean("ocr_monitor_active", false) &&
-                now - prefs.getLong("ocr_monitor_heartbeat_ms", 0L) < 45_000L
-            add("E-OCR-01", ocrAlive, "OCR 服務與心跳")
+        val ocrActive = prefs.getBoolean("ocr_monitor_active", false)
+        val ocrHeartbeatMs = prefs.getLong("ocr_monitor_heartbeat_ms", 0L)
+        val ocrAlive = ocrEnabled && ocrActive && ocrHeartbeatMs > 0L &&
+            now - ocrHeartbeatMs < 45_000L
+        val ocrVoiceStatus = when {
+            !ocrEnabled -> "截圖監聽目前未開啟。"
+            ocrAlive -> "截圖監聽已開啟，背景監聽正常。"
+            else -> "截圖監聽設定已開啟，但背景監聽沒有正常心跳，可能已中斷。"
+        }
+        when {
+            !ocrEnabled -> add("E-OCR-01", null, "OCR 截圖監聽", "未開啟")
+            ocrAlive -> add("E-OCR-01", true, "OCR 截圖監聽", "已啟用且背景心跳正常")
+            else -> add("E-OCR-01", false, "OCR 截圖監聽", "設定已啟用但服務未運作或心跳逾時")
         }
         add("E-BG-01", overlayAlive, "背景懸浮服務心跳")
         add("E-SAFE-02", coreReport?.items?.any { it.id == "local_ai_mutation_guard" && it.status == com.city16011.localai.DiagnosticStatus.PASS } == true,
@@ -1034,7 +1041,14 @@ class OverlayService : Service() {
             .putLong("latest_at_ms", System.currentTimeMillis())
             .apply()
         if (openPage) openMainActivity(3, showDiagnostic = true)
-        speakAiMessage(summary, continueConversation = true)
+        val ocrStatus = if (report.contains("E-OCR-01 OCR 截圖監聽：正常")) {
+            "截圖監聽已開啟，背景監聽正常。"
+        } else if (report.contains("E-OCR-01 OCR 截圖監聽：故障")) {
+            "截圖監聽設定已開啟，但背景監聽異常。"
+        } else {
+            "截圖監聽目前未開啟。"
+        }
+        speakAiMessage("$summary $ocrStatus", continueConversation = true)
     }
 
     /** New core selects the operation; this adapter invokes existing APP capabilities. */
