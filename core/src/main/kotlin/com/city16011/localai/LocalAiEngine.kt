@@ -172,6 +172,7 @@ class LocalAiEngine(
             resolveOperation(value) != null
         if (isCashWriteRequest(value, hasQuestionPunctuation) ||
             isPoliteActionRequest ||
+            isActiveOrdersQuery(commandText) ||
             (!hasQuestionPunctuation && !value.endsWith("嗎") &&
                 APP_OPERATION_REQUESTS.any { phrase -> commandText.startsWith(phrase) })
         ) {
