@@ -52,16 +52,21 @@ class AssistantRuntime(
         val previousTopic = conversationState.resolveFollowUp()
         conversationState.remember(request.text)
         val result = engine.process(request.text)
-        val match = if (result.intent == Intent.COMMAND) {
-            skillRegistry.matchForText(
-                request.text,
-                capabilities,
-                grantedPermissions
-            )
+        val restrictedOperation = result.operation in setOf(
+            AssistantOperation.APP_TO_BACKGROUND,
+            AssistantOperation.DENY_ORDER_MUTATION,
+            AssistantOperation.DENY_BACKUP_OPERATION,
+            AssistantOperation.DENY_TIME_MUTATION
+        )
+        val match = if (result.intent == Intent.COMMAND && result.operation != null && !restrictedOperation) {
+            skillRegistry.matchForOperation(result.operation, capabilities, grantedPermissions)
+        } else if (result.intent == Intent.COMMAND && result.operation == null) {
+            skillRegistry.matchForText(request.text, capabilities, grantedPermissions)
         } else {
             SkillMatch(null)
         }
         val decision = when {
+            restrictedOperation -> Decision(NextStep.DECLINE, "This operation is outside the granted voice permission scope.")
             match.isAmbiguous -> Decision(
                 NextStep.ASK_CLARIFICATION,
                 "More than one available skill matches the request."
@@ -69,9 +74,12 @@ class AssistantRuntime(
             else -> decisionPolicy.decide(result, matchingSkillAvailable = match.skill != null)
         }
         val message = when {
+            restrictedOperation -> "這項操作目前不允許透過語音執行，APP 資料不會被修改。"
             match.isAmbiguous -> "我找到幾個可能的功能，先確認你要哪一個。"
             decision.nextStep == NextStep.PROPOSE_SKILL && match.skill != null ->
-                "我可以使用「${match.skill.description}」處理；目前先等你確認，不會直接執行。"
+                "我已確認對應功能與權限，可以處理「${match.skill.description}」。"
+            decision.nextStep == NextStep.ASK_CLARIFICATION && result.intent == Intent.COMMAND ->
+                "我聽懂你想操作 APP，但目前無法安全確認對應功能，先不執行。你可以換個說法嗎？"
             result.intent == Intent.FOLLOW_UP && previousTopic != null ->
                 "你是接著「$previousTopic」那件事說的吧？"
             else -> result.reply
