@@ -637,6 +637,10 @@ class OverlayService : Service() {
 
     private fun formatMoney(value: Double): String = String.format(Locale.TAIWAN, "%.0f", value)
 
+    /** TTS should say the sign explicitly instead of reading a minus symbol ambiguously. */
+    private fun formatIncomeMoney(value: Double): String =
+        if (value < 0.0) "負" + formatMoney(kotlin.math.abs(value)) else formatMoney(value)
+
     /** Read-only daily report adapter. Date keys follow OrderStore's 04:00 Uber-day rule. */
     private fun dateReportReply(query: ParsedReportQuery): String {
         val dateKey = query.date.toString()
@@ -670,7 +674,7 @@ class OverlayService : Service() {
 
         return when (query.metric) {
             ReportMetric.TOTAL_INCOME ->
-                "${dateLabel} 總收入是${formatMoney(income)}元。"
+                "${dateLabel} 總收入是${formatIncomeMoney(income)}元。"
             ReportMetric.GROSS_FARE ->
                 "${dateLabel} 跑單總金額是${formatMoney(stats.grossFare)}元。"
             ReportMetric.CASH ->
@@ -693,7 +697,7 @@ class OverlayService : Service() {
                 "${dateLabel} 平均時薪${formatMoney(averageHourly)}元。"
             ReportMetric.FULL_REPORT ->
                 "${dateLabel} 完成${stats.orderCount}單，跑單總金額${formatMoney(stats.grossFare)}元，" +
-                    "現金${formatMoney(stats.cashCollected)}元，總收入${formatMoney(income)}元，" +
+                    "現金${formatMoney(stats.cashCollected)}元，總收入${formatIncomeMoney(income)}元，" +
                     "加成與獎勵${formatMoney(bonus)}元，里程${String.format(Locale.TAIWAN, "%.1f", stats.totalKm)}公里，" +
                     "接單時間${workMinutes / 60}小時${workMinutes % 60}分鐘，平均每單${formatMoney(averageFare)}元，" +
                     "平均時薪${formatMoney(averageHourly)}元，專法差額${formatMoney(lawDiff)}元。"
@@ -845,10 +849,10 @@ class OverlayService : Service() {
             com.city16011.localai.ReportMetric.AVERAGE_HOURLY ->
                 periodName + "平均時薪" + formatMoney(averageHourly) + "元。"
             com.city16011.localai.ReportMetric.TOTAL_INCOME ->
-                periodName + "目前收入是" + formatMoney(income) + "元。"
+                periodName + "目前收入是" + formatIncomeMoney(income) + "元。"
             com.city16011.localai.ReportMetric.FULL_REPORT ->
                 periodName + "完成" + orderCount + "單，總金額" + formatMoney(grossFare) +
-                    "元，收入" + formatMoney(income) + "元，現金" + formatMoney(cash) +
+                    "元，收入" + formatIncomeMoney(income) + "元，現金" + formatMoney(cash) +
                     "元，接單時間" + minutes + "分鐘，專法差額" + formatMoney(diff) + "元。"
         }
     }
@@ -1425,12 +1429,25 @@ class OverlayService : Service() {
             com.city16011.localai.AssistantOperation.PREPARE_CASH_WRITE -> return false
             com.city16011.localai.AssistantOperation.QUERY_PERIOD_REPORT -> {
                 val periodQuery = voiceAssistantCore?.parsePeriodReportQuery(utterance, System.currentTimeMillis())
+                val isOpenRequest = voiceAssistantCore?.isPeriodReportOpenRequest(utterance) == true
                 if (periodQuery != null) openStatsPeriod(periodQuery.period)
-                speakAiMessage(
-                    periodQuery?.let(::todayStatsReply) ?: reportQuery?.let(::dateReportReply)
-                        ?: "我知道你要看統計，請告訴我要查今天、本週、上週、本月或上個月。",
-                    continueConversation = true
-                )
+                if (isOpenRequest && periodQuery != null) {
+                    val periodLabel = when (periodQuery.period) {
+                        com.city16011.localai.ReportPeriod.TODAY -> "今天"
+                        com.city16011.localai.ReportPeriod.THIS_WEEK -> "本週"
+                        com.city16011.localai.ReportPeriod.LAST_WEEK -> "上週"
+                        com.city16011.localai.ReportPeriod.THIS_MONTH -> "本月"
+                        com.city16011.localai.ReportPeriod.LAST_MONTH -> "上個月"
+                        com.city16011.localai.ReportPeriod.BIWEEK -> "雙週"
+                    }
+                    speakAiMessage("好，幫你打開${periodLabel}統計。", continueConversation = true)
+                } else {
+                    speakAiMessage(
+                        periodQuery?.let(::todayStatsReply) ?: reportQuery?.let(::dateReportReply)
+                            ?: "我知道你要看統計，請告訴我要查今天、本週、上週、本月或上個月。",
+                        continueConversation = true
+                    )
+                }
                 return true
             }
             com.city16011.localai.AssistantOperation.APP_TO_BACKGROUND,
