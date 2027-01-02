@@ -1,0 +1,332 @@
+package com.city16011.localai
+
+import java.util.ArrayDeque
+
+enum class Intent {
+    GREETING,
+    CHAT,
+    QUESTION,
+    COMMAND,
+    COMPLAINT,
+    JOKE,
+    CONFIRMATION,
+    NEGATION,
+    FOLLOW_UP,
+    UNKNOWN
+}
+
+data class AiReply(
+    val intent: Intent,
+    val reply: String,
+    val confidence: Float,
+    val operation: AssistantOperation? = null
+)
+
+/**
+ * A small, offline conversational intent engine.
+ *
+ * It classifies text only. It never executes app actions or treats a
+ * conversational confirmation as authorization for a sensitive operation.
+ */
+class LocalAiEngine(
+    private val maxContext: Int = 6
+) {
+    private val context = ArrayDeque<String>()
+
+    init {
+        require(maxContext > 0) { "maxContext must be greater than zero" }
+    }
+
+    fun process(input: String): AiReply {
+        val text = input.trim()
+        if (text.isEmpty()) {
+            return AiReply(Intent.UNKNOWN, "你剛剛沒有說話，再說一次？", 0.0f)
+        }
+
+        val previous = context.peekLast()
+        val hasQuestionPunctuation = text.endsWith("?") || text.endsWith("？")
+        val intent = classify(normalize(text), hasQuestionPunctuation)
+        remember(text)
+
+        return AiReply(
+            intent = intent,
+            reply = respond(intent, previous, text),
+            confidence = confidence(intent),
+            operation = if (intent == Intent.COMMAND) resolveOperation(normalize(text)) else null
+        )
+    }
+
+    fun recentContext(): List<String> = context.toList()
+
+    fun clearSession() {
+        context.clear()
+    }
+
+    private fun remember(text: String) {
+        context.addLast(text)
+        while (context.size > maxContext) context.removeFirst()
+    }
+
+    private fun normalize(text: String): String =
+        text.lowercase()
+            .replace("　", "")
+            .replace(Regex("[\\s，。！、,.!；;：:「」『』（）()～~…]+"), "")
+
+    private fun classify(value: String, hasQuestionPunctuation: Boolean): Intent {
+        if (value.isEmpty()) return Intent.UNKNOWN
+
+        // Treat a refusal as a refusal only when it leads the utterance (or is the whole reply).
+        // This avoids misreading questions such as "這個是不是可以用？" as a refusal.
+        if (value == "不是" || NEGATION_PREFIXES.any { phrase -> value == phrase || value.startsWith(phrase) }) {
+            return Intent.NEGATION
+        }
+        if (GREETING_WORDS.any { phrase -> value == normalize(phrase) }) return Intent.GREETING
+
+        // Short follow-ups depend on the previous turn, so recognize them before generic questions.
+        if (FOLLOW_UP_PHRASES.any { phrase -> value.contains(phrase) }) return Intent.FOLLOW_UP
+
+        // Explicit app-navigation and floating-ball requests are commands, even when
+        // phrased naturally or softened as a polite question.
+        val commandText = value.removePrefix("助手").removePrefix("請")
+        val isPoliteActionRequest = POLITE_ACTION_PREFIXES.any(value::startsWith) &&
+            resolveOperation(value) != null
+        if (isPoliteActionRequest ||
+            (!hasQuestionPunctuation && !value.endsWith("嗎") &&
+                APP_OPERATION_REQUESTS.any { phrase -> commandText.startsWith(phrase) })
+        ) {
+            return Intent.COMMAND
+        }
+
+        // A direct, recognizable tease aimed at the assistant is conversational,
+        // even if the sentence ends with a common question word such as "什麼".
+        if (value.startsWith("你") &&
+            ASSISTANT_TEASING_PHRASES.any { phrase -> value.contains(phrase) }
+        ) return Intent.JOKE
+
+        // Questions remain questions; explicit requests take priority over emotional wording.
+        if (hasQuestionPunctuation ||
+            value.endsWith("嗎") ||
+            QUESTION_WORDS.any { phrase -> value.contains(phrase) }
+        ) {
+            return Intent.QUESTION
+        }
+        val commandCandidate = value.removePrefix("哈哈")
+        if (COMMAND_PREFIXES.any { phrase -> commandCandidate.startsWith(phrase) }) return Intent.COMMAND
+
+        if (COMPLAINT_WORDS.any { phrase -> value.contains(phrase) }) return Intent.COMPLAINT
+        if (JOKE_WORDS.any { phrase -> value.contains(phrase) }) return Intent.JOKE
+        if (matchesWhole(value, CONFIRMATION_PHRASES)) return Intent.CONFIRMATION
+
+        // Ordinary statements, including longer ones, are conversation rather than errors.
+        return Intent.CHAT
+    }
+
+    private fun matchesWhole(value: String, phrases: List<String>): Boolean =
+        phrases.any { phrase -> value == normalize(phrase) }
+
+    private fun respond(intent: Intent, previous: String?, current: String): String =
+        when (intent) {
+            Intent.GREETING -> "在啊，怎麼啦？"
+            Intent.CHAT -> respondToChat(current, previous)
+            Intent.QUESTION -> "你問，我跟你一起看。"
+            Intent.COMMAND -> "好，我先確認你要做的事。"
+            Intent.COMPLAINT -> if (isDirectedAtAssistant(current)) {
+                "被你吐槽到了，我先檢討一下。你說，我把事情弄簡單。"
+            } else {
+                "聽起來真的很煩，怎麼回事？"
+            }
+            Intent.JOKE -> if (isDirectedAtAssistant(current)) {
+                "哈哈，被你抓到了。我剛剛想太複雜，這次直接照你的方向來。"
+            } else {
+                "哈哈，你很會講。"
+            }
+            Intent.CONFIRMATION -> "好，我知道你的意思了。"
+            Intent.NEGATION -> "好，先不做。"
+            Intent.FOLLOW_UP -> followUpReply(current, previous)
+            Intent.UNKNOWN -> "我還沒聽懂，你換個方式跟我說說。"
+        }
+
+    private fun respondToChat(text: String, previous: String?): String =
+        when {
+            RETURN_FROM_ACTIVITY_PHRASES.any { text.contains(it) } && hasRecentActivityContext() ->
+                "回來啦，辛苦了。今天跑得還順嗎？"
+            previous != null && (text.contains("對啊") || text.contains("就是") || text.contains("真的")) ->
+                "嗯，我有接到你剛剛說的「${shortContext(previous)}」。你繼續，我聽著。"
+            text.contains("累") || text.contains("好忙") || text.contains("快瘋") || text.contains("忙到") ->
+                "辛苦了，先喘口氣啦。今天是單多，還是一路都不順？"
+            text.contains("煩") || text.contains("心情不好") || text.contains("很悶") ->
+                "聽起來今天不太順。要不要跟我說說，卡在哪裡？"
+            text.contains("成功") || text.contains("弄好了") || text.contains("終於好了") ->
+                "漂亮，這次總算搞定了！"
+            text.contains("賺到") || text.contains("今天不錯") || text.contains("跑得順") ->
+                "這樣就舒服了，今天有順順跑起來。"
+            text.contains("下雨") || text.contains("塞車") ->
+                "這種天氣跑單真的比較辛苦，慢慢來，安全比趕那一單重要。"
+            text.contains("謝謝") || text.contains("感謝") ->
+                "不客氣啦，有需要就叫我。"
+            text.contains("吃飯") || text.contains("吃飽") ->
+                "先顧好肚子啦，吃飽再繼續。"
+            CASUAL_ACTIVITY_PHRASES.any { text.contains(it) } ->
+                "好啊，你先忙，路上注意安全，晚點再接著聊。"
+            RETURN_FROM_ACTIVITY_PHRASES.any { text.contains(it) } ->
+                "回來啦，剛忙完喔？"
+            text.contains("還不錯") || text.contains("蠻順") || text.contains("滿順") ->
+                "那不錯耶，今天有順順跑就好。"
+            text.contains("哈哈") || text.contains("笑死") ->
+                "哈哈，你這句有戳到我。"
+            else -> "喔，原來是這樣。後來呢？"
+        }
+
+    private fun followUpReply(current: String, previous: String?): String {
+        val recent = context.toList().dropLast(1).asReversed().take(3)
+        val hasOrderContext = recent.any {
+            it.contains("訂單") || it.contains("金額") || it.contains("多少錢")
+        }
+        val normalized = normalize(current)
+        val isShortNavigationReference = SHORT_NAVIGATION_REFERENCES.any(normalized::contains)
+        val recentTargets = recent.mapNotNull(::resolveOperation).distinct()
+        return when {
+            isShortNavigationReference && recentTargets.size == 1 ->
+                "你是想接著剛剛提到的「${operationLabel(recentTargets.single())}」嗎？我先不直接操作，等你說清楚。"
+            isShortNavigationReference && recentTargets.size > 1 ->
+                "剛剛提到不只一個功能，你要開哪一個？我先不猜。"
+            isShortNavigationReference ->
+                "你說的「那個」是指哪個頁面或功能？我先確認，不會亂開。"
+            (normalized.contains("多少錢") || normalized.contains("多少")) && hasOrderContext ->
+                "你是問剛剛那筆訂單的金額嗎？我先確認是哪一筆，避免答錯。"
+            (normalized.contains("這筆") || normalized.contains("上一筆") || normalized.contains("那筆")) && hasOrderContext ->
+                "你是接著剛剛那筆訂單問的，對嗎？"
+            previous != null ->
+                "接著剛剛「${shortContext(previous)}」來看，你是想問這個延伸情況嗎？"
+            else -> "你想接著哪件事聊？"
+        }
+    }
+
+    private fun operationLabel(operation: AssistantOperation): String =
+        when (operation) {
+            AssistantOperation.SHOW_REPORT -> "報表"
+            AssistantOperation.SHOW_HOME -> "主頁"
+            AssistantOperation.SHOW_COMPLETED -> "完成單"
+            AssistantOperation.SHOW_SETTINGS -> "設定"
+            AssistantOperation.SHOW_FLOATING_BALL -> "懸浮球"
+            AssistantOperation.HIDE_FLOATING_BALL -> "收起懸浮球"
+            AssistantOperation.APP_TO_BACKGROUND -> "APP 回到背景"
+            AssistantOperation.APP_TO_FOREGROUND -> "開啟 APP"
+        }
+
+    private fun hasRecentActivityContext(): Boolean =
+        context.toList().asReversed().take(6).any { previous ->
+            CASUAL_ACTIVITY_PHRASES.any { previous.contains(it) }
+        }
+
+    private fun shortContext(value: String): String =
+        if (value.length > 32) value.take(32) + "…" else value
+
+    private fun resolveOperation(value: String): AssistantOperation? {
+        var command = value
+        val politePrefixes = listOf(
+            "助手", "可不可以幫我", "可以幫我", "能不能幫我", "麻煩幫我", "請幫我", "幫我把",
+            "幫我", "幫忙", "我想要", "我想", "我要", "請問", "請", "把"
+        )
+        var changed: Boolean
+        do {
+            changed = false
+            for (prefix in politePrefixes) {
+                if (command.startsWith(prefix)) {
+                    command = command.removePrefix(prefix)
+                    changed = true
+                    break
+                }
+            }
+        } while (changed)
+        return when {
+            OP_SHOW_REPORT.any(command::startsWith) -> AssistantOperation.SHOW_REPORT
+            OP_SHOW_HOME.any(command::startsWith) -> AssistantOperation.SHOW_HOME
+            OP_SHOW_COMPLETED.any(command::startsWith) -> AssistantOperation.SHOW_COMPLETED
+            OP_SHOW_SETTINGS.any(command::startsWith) -> AssistantOperation.SHOW_SETTINGS
+            OP_SHOW_FLOATING_BALL.any(command::startsWith) -> AssistantOperation.SHOW_FLOATING_BALL
+            OP_HIDE_FLOATING_BALL.any(command::startsWith) -> AssistantOperation.HIDE_FLOATING_BALL
+            OP_APP_TO_BACKGROUND.any(command::startsWith) -> AssistantOperation.APP_TO_BACKGROUND
+            OP_APP_TO_FOREGROUND.any(command::startsWith) -> AssistantOperation.APP_TO_FOREGROUND
+            else -> null
+        }
+    }
+
+    private fun isDirectedAtAssistant(text: String): Boolean {
+        val value = normalize(text)
+        return value.startsWith("你") &&
+            (ASSISTANT_TEASING_PHRASES.any { value.contains(it) })
+    }
+
+    private fun confidence(intent: Intent): Float =
+        when (intent) {
+            Intent.GREETING, Intent.COMPLAINT, Intent.JOKE,
+            Intent.CONFIRMATION, Intent.NEGATION -> 0.92f
+            Intent.COMMAND, Intent.QUESTION, Intent.FOLLOW_UP -> 0.82f
+            Intent.CHAT -> 0.70f
+            Intent.UNKNOWN -> 0.30f
+        }
+
+    private companion object {
+        val GREETING_WORDS = listOf("你好", "您好", "嗨", "哈囉", "hello", "早安", "午安", "晚安", "在嗎")
+        val COMPLAINT_WORDS = listOf("煩死", "靠北", "氣死", "爛透", "受不了", "很扯", "有夠煩", "搞什麼")
+        val JOKE_WORDS = listOf("哈哈", "呵呵", "笑死", "開玩笑", "逗你", "太好笑", "才怪", "最好是", "騙肖")
+        val ASSISTANT_TEASING_PHRASES = listOf(
+            "搞什麼", "在搞", "亂搞", "搞太複雜", "想太多", "蓋台北101",
+            "台北101", "蓋大樓", "搞兩小時", "拖兩小時", "搞半天", "弄半天", "很會", "龜"
+        )
+        val CASUAL_ACTIVITY_PHRASES = listOf(
+            "去跑", "跑單", "先去忙", "晚點再", "等等再", "等等要去跑",
+            "等一下去跑", "要去跑單", "先去跑單", "出門跑單",
+            "我先去忙", "我去忙一下", "先去處理一下", "晚點回來", "等下回來",
+            "我先去休息", "先去休息", "我先休息一下", "我先去睡", "先去睡覺",
+            "我去洗澡", "我先出門", "我先去處理事情", "晚點再聊"
+        )
+        val RETURN_FROM_ACTIVITY_PHRASES = listOf("我回來了", "回來了", "忙完了", "跑完了", "我到家了")
+        val POLITE_ACTION_PREFIXES = listOf(
+            "可不可以幫我", "可以幫我", "能不能幫我", "麻煩幫我", "請幫我", "幫我"
+        )
+        val OP_SHOW_REPORT = listOf(
+            "我要看報表", "我想看報表", "我想看一下報表", "給我看報表", "給我看一下報表",
+            "看一下報表", "看報表", "打開報表", "我要看統計", "我想看統計",
+            "我想看一下統計", "給我看統計", "給我看一下統計", "看一下統計", "看統計"
+        )
+        val OP_SHOW_HOME = listOf("我要看主頁", "我想看主頁", "回主頁", "回到主頁", "打開主頁", "我要接單")
+        val OP_SHOW_COMPLETED = listOf("我要看完成單", "我想看完成單", "看完成單", "打開完成頁", "我要看完成頁")
+        val OP_SHOW_SETTINGS = listOf("我要看設定", "我想看設定", "打開設定", "進入設定")
+        val OP_SHOW_FLOATING_BALL = listOf(
+            "我要看懸浮球", "我想看懸浮球", "給我看懸浮球", "叫出懸浮球",
+            "把懸浮球叫出來", "懸浮球叫出來", "懸浮球顯示", "顯示懸浮球",
+            "開啟懸浮球", "打開懸浮球"
+        )
+        val OP_HIDE_FLOATING_BALL = listOf("收起懸浮球", "把懸浮球收起來", "隱藏懸浮球", "關掉懸浮球")
+        val OP_APP_TO_BACKGROUND = listOf("app回到背景", "app退到背景", "讓app回到背景", "把app退到背景", "app退到後台", "把app縮到背景", "主畫面回到背景", "主畫面退到背景")
+        val OP_APP_TO_FOREGROUND = listOf(
+            "打開app", "開啟app", "把app打開", "app打開", "app開啟",
+            "回到app", "打開外送助手", "開啟外送助手", "顯示app"
+        )
+        val APP_OPERATION_REQUESTS = OP_SHOW_REPORT + OP_SHOW_HOME + OP_SHOW_COMPLETED +
+            OP_SHOW_SETTINGS + OP_SHOW_FLOATING_BALL + OP_HIDE_FLOATING_BALL +
+            OP_APP_TO_BACKGROUND + OP_APP_TO_FOREGROUND
+        val COMMAND_PREFIXES = listOf(
+            "幫我", "幫忙", "打開", "關掉", "切換", "設定", "查詢", "查一下",
+            "填寫", "新增", "刪除", "修改", "整理", "請幫我", "麻煩幫我", "我想查", "我想看"
+        )
+        val QUESTION_WORDS = listOf("怎麼", "為什麼", "多少", "哪裡", "幾點", "誰", "什麼", "可不可以", "能不能", "是不是")
+        val CONFIRMATION_PHRASES = listOf("確認", "確定", "沒錯", "對", "對啊", "對啦", "是", "是的", "好", "好啊", "好的", "可以", "沒問題", "收到")
+        val NEGATION_PREFIXES = listOf("先不要", "不要", "不用", "取消", "不對", "否", "算了", "我不想", "我不要")
+        val SHORT_NAVIGATION_REFERENCES = listOf(
+            "那個打開", "那個開", "剛剛那頁", "剛才那頁",
+            "回去上一個", "回到上一個", "回上一頁", "回去上一頁", "上一頁"
+        )
+        val FOLLOW_UP_PHRASES = listOf(
+            "那個打開", "那個開", "剛剛那頁", "剛才那頁",
+            "回去上一個", "回到上一個", "回上一頁", "回去上一頁", "上一頁",
+            "然後呢", "後來呢", "接下來呢", "所以呢", "那然後", "那後來",
+            "那如果", "那這樣的話", "如果照這樣", "照這樣", "繼續說", "還有呢",
+            "那這個呢", "這個呢", "那個呢", "這樣呢",
+            "那他呢", "那它呢", "那所以", "所以現在", "剛剛那個",
+            "那多少", "那多少錢", "剛剛那筆", "上一筆", "那筆呢", "這筆呢", "它呢", "他呢"
+        )
+    }
+}

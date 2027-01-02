@@ -1,0 +1,40 @@
+package com.city16011.localai
+
+/**
+ * Portable contracts shared by phone and future host adapters.
+ * Keep Android and host-specific APIs outside this package.
+ */
+data class AssistantRequest(
+    val text: String,
+    val sessionId: String,
+    val source: InputSource = InputSource.TEXT
+)
+
+enum class InputSource { TEXT, SPEECH, APP_EVENT }
+
+/** Semantic hand-off only; the Android host remains responsible for execution. */
+enum class AssistantOperation {
+    SHOW_REPORT,
+    SHOW_HOME,
+    SHOW_COMPLETED,
+    SHOW_SETTINGS,
+    SHOW_FLOATING_BALL,
+    HIDE_FLOATING_BALL,
+    APP_TO_BACKGROUND,
+    APP_TO_FOREGROUND
+}
+
+data class AssistantResponse(
+    val intent: Intent,
+    val message: String,
+    val confidence: Float,
+    val readiness: RuntimeReadiness,
+    val decision: Decision,
+    val proposedSkillId: String? = null,
+    val clarificationOptions: List<String> = emptyList(),
+    val operation: AssistantOperation? = null,
+    /** Metadata for the host app to route to its existing implementation; core never executes it. */
+    val proposedSkill: SkillDescriptor? = null
+)
+
+enum class RuntimeReadiness { READY, LIMITED, NOT_READY }
