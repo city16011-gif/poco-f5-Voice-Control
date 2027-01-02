@@ -97,6 +97,8 @@ internal class VoiceAssistantCore {
 
     fun parseOrderOrdinal(text: String): Int? = runtime.parseOrderOrdinal(text)
 
+    fun parseCompletedDate(text: String, nowEpochMs: Long): String? = runtime.parseCompletedDate(text, nowEpochMs)
+
     /** New core extracts report intent/date; APP host performs read-only data access. */
     fun parseReportQuery(text: String, nowEpochMs: Long): ParsedReportQuery? =
         runtime.parseReportQuery(text, nowEpochMs)
