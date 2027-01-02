@@ -398,6 +398,9 @@ internal class VoiceAssistantCore {
     fun parsePeriodReportQuery(text: String, nowEpochMs: Long) =
         runtime.parsePeriodReportQuery(text, nowEpochMs)
 
+    fun isPeriodReportOpenRequest(text: String) =
+        runtime.isPeriodReportOpenRequest(text)
+
     /** New core extracts report intent/date; APP host performs read-only data access. */
     fun parseReportQuery(text: String, nowEpochMs: Long): ParsedReportQuery? =
         runtime.parseReportQuery(text, nowEpochMs)
