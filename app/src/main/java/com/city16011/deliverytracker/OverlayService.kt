@@ -1296,7 +1296,9 @@ class OverlayService : Service() {
             com.city16011.localai.AssistantOperation.QUERY_CASH_STATS -> {
                 val periodQuery = voiceAssistantCore?.parsePeriodReportQuery(utterance, System.currentTimeMillis())
                 if (periodQuery != null) openStatsPeriod(periodQuery.period)
-                val reply = reportQuery?.let(::dateReportReply) ?: periodQuery?.let(::todayStatsReply)
+                // Explicit period (including a remembered period follow-up) wins over the
+                // date parser's fallback-to-today result.
+                val reply = periodQuery?.let(::todayStatsReply) ?: reportQuery?.let(::dateReportReply)
                     ?: "我有接到你要查現金統計，但日期或統計範圍還不夠明確。你要查今天、本週還是上週？"
                 speakAiMessage(reply, continueConversation = true)
                 return true
@@ -1316,7 +1318,7 @@ class OverlayService : Service() {
                 val periodQuery = voiceAssistantCore?.parsePeriodReportQuery(utterance, System.currentTimeMillis())
                 if (periodQuery != null) openStatsPeriod(periodQuery.period)
                 speakAiMessage(
-                    reportQuery?.let(::dateReportReply) ?: periodQuery?.let(::todayStatsReply)
+                    periodQuery?.let(::todayStatsReply) ?: reportQuery?.let(::dateReportReply)
                         ?: "我知道你要看統計，請告訴我要查今天、本週、上週、本月或上個月。",
                     continueConversation = true
                 )
