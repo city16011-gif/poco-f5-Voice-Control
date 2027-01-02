@@ -211,6 +211,7 @@ class AssistantRuntime(
         reportQueryParser.clearContext()
         pendingCompletedDate = null
         pendingCompletedDateAtMs = 0L
+        announcedCashOrderIds.clear()
         actionSafetyGate.cancel()
         activeSessionId = null
     }
