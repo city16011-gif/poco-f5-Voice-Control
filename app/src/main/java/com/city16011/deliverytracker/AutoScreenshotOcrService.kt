@@ -49,6 +49,7 @@ class AutoScreenshotOcrService : Service() {
         }
         getSharedPreferences(AI_GUARD_PREFS, MODE_PRIVATE).edit()
             .putBoolean(KEY_OCR_ACTIVE, true)
+            .putLong(KEY_OCR_HEARTBEAT_MS, System.currentTimeMillis())
             .apply()
         handler.removeCallbacks(heartbeat)
         handler.post(heartbeat)
