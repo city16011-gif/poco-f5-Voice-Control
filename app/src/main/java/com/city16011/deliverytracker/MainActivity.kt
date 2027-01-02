@@ -658,6 +658,7 @@ class MainActivity : AppCompatActivity() {
         requestPostNotificationIfNeeded()
         handleBackupIntent(intent)
         buildLayout()
+        startupSelfCheckSnapshot = StartupSelfCheck.capture(this)
         ensureOverlayReady()
         renderCurrentTab()
     }
