@@ -639,6 +639,13 @@ class MainActivity : AppCompatActivity() {
         intent.getIntExtra(OverlayService.EXTRA_VOICE_TARGET_TAB, -1)
             .takeIf { it in 0..3 }
             ?.let { currentTab = it }
+        intent.getStringExtra(OverlayService.EXTRA_VOICE_STATS_RANGE)
+            ?.takeIf { it in setOf("TODAY", "WEEK", "LAST_WEEK", "BIWEEK", "MONTH") }
+            ?.let { statsRange = it }
+        if (intent.hasExtra(OverlayService.EXTRA_VOICE_STATS_MONTH_OFFSET)) {
+            selectedStatsMonthOffset = intent.getIntExtra(OverlayService.EXTRA_VOICE_STATS_MONTH_OFFSET, 0)
+                .coerceIn(0, 2)
+        }
         AutoBackupScheduler.ensureMonthlyScreenshotCleanupScheduled(applicationContext)
         knownActiveOrderIds.addAll(store.getActiveOrders().map { it.orderId })
         loadCardDisplayOverrides()
@@ -662,6 +669,10 @@ class MainActivity : AppCompatActivity() {
         startupSelfCheckSnapshot = StartupSelfCheck.capture(this)
         ensureOverlayReady()
         renderCurrentTab()
+        handleVoiceAction(intent)
+        if (intent.getBooleanExtra(OverlayService.EXTRA_SHOW_DIAGNOSTIC, false)) {
+            showLatestDiagnosticReport()
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -670,11 +681,114 @@ class MainActivity : AppCompatActivity() {
         intent.getIntExtra(OverlayService.EXTRA_VOICE_TARGET_TAB, -1)
             .takeIf { it in 0..3 }
             ?.let { currentTab = it }
+        intent.getStringExtra(OverlayService.EXTRA_VOICE_STATS_RANGE)
+            ?.takeIf { it in setOf("TODAY", "WEEK", "LAST_WEEK", "BIWEEK", "MONTH") }
+            ?.let { statsRange = it }
+        if (intent.hasExtra(OverlayService.EXTRA_VOICE_STATS_MONTH_OFFSET)) {
+            selectedStatsMonthOffset = intent.getIntExtra(OverlayService.EXTRA_VOICE_STATS_MONTH_OFFSET, 0)
+                .coerceIn(0, 2)
+        }
         handleBackupIntent(intent)
         if (intent.action == BackupManager.ACTION_OPEN_BACKUP_SETTINGS) {
             currentTab = 3
         }
+        if (intent.getBooleanExtra(OverlayService.EXTRA_SHOW_DIAGNOSTIC, false)) currentTab = 3
         renderCurrentTab()
+        handleVoiceAction(intent)
+        if (intent.getBooleanExtra(OverlayService.EXTRA_SHOW_DIAGNOSTIC, false)) showLatestDiagnosticReport()
+    }
+
+    /** Reuse the same native handlers as the on-screen controls; consume each action once. */
+    private fun handleVoiceAction(sourceIntent: Intent) {
+        val completedDate = sourceIntent.getStringExtra(OverlayService.EXTRA_VOICE_COMPLETED_DATE)
+        var completedDateChanged = false
+        if (completedDate != null && Regex("""\d{4}-\d{2}-\d{2}""").matches(completedDate)) {
+            selectedCalendarDate = completedDate
+            currentTab = 2
+            val ordinal = sourceIntent.getIntExtra(OverlayService.EXTRA_VOICE_COMPLETED_ORDINAL, 0)
+            val completedOrders = store.getCompletedOrdersByDate(completedDate)
+            expandedCompletedOrderId = if (ordinal > 0) {
+                completedOrders.getOrNull(completedOrders.size - ordinal)?.orderId.orEmpty()
+            } else ""
+            getSharedPreferences("voice_completed_selection", MODE_PRIVATE).edit()
+                .putString("date", selectedCalendarDate)
+                .apply()
+            completedDateChanged = true
+        }
+        sourceIntent.removeExtra(OverlayService.EXTRA_VOICE_COMPLETED_DATE)
+        sourceIntent.removeExtra(OverlayService.EXTRA_VOICE_COMPLETED_ORDINAL)
+        val action = sourceIntent.getStringExtra(OverlayService.EXTRA_VOICE_ACTION)
+        if (action == null) {
+            if (completedDateChanged) renderCurrentTab()
+            return
+        }
+        sourceIntent.removeExtra(OverlayService.EXTRA_VOICE_ACTION)
+        when (action) {
+            OverlayService.EXTRA_ACTION_START_SCREENSHOT_MONITOR -> requestScreenshotMonitorPermission()
+            OverlayService.EXTRA_ACTION_RELOAD_LATEST_SCREENSHOT -> processLatestScreenshot()
+            OverlayService.EXTRA_ACTION_SET_DELIVERY_MODE -> {
+                isYouliMode = false
+                currentTab = 0
+                renderCurrentTab()
+            }
+            OverlayService.EXTRA_ACTION_SET_MANUAL_MODE -> {
+                isYouliMode = true
+                currentTab = 0
+                renderCurrentTab()
+            }
+            OverlayService.EXTRA_ACTION_OPEN_LAW_CONFIG_EDITOR -> showEditLawConfigDialog()
+            OverlayService.EXTRA_ACTION_OPEN_TIRE_PRESSURE_EDITOR -> showEditTirePressureDialog()
+            OverlayService.EXTRA_ACTION_OPEN_TOTAL_INCOME_EDITOR -> showEditTotalIncomeDialog()
+            OverlayService.EXTRA_ACTION_OPEN_BIWEEKLY_DRAWER -> {
+                currentTab = 1
+                drawerExpanded = true
+                renderCurrentTab()
+            }
+            OverlayService.EXTRA_ACTION_OPEN_BIWEEKLY_SETTLEMENT_EDITOR -> {
+                currentTab = 1
+                renderCurrentTab()
+                showSettleBiweeklyDialog()
+            }
+            OverlayService.EXTRA_ACTION_EXPAND_ACTIVE_ORDERS -> {
+                currentTab = 0
+                activeOrdersExpanded = true
+                renderCurrentTab()
+            }
+            OverlayService.EXTRA_ACTION_COLLAPSE_ACTIVE_ORDERS -> {
+                currentTab = 0
+                activeOrdersExpanded = false
+                renderCurrentTab()
+            }
+            OverlayService.EXTRA_ACTION_OPEN_SCREENSHOT_SWAP_MODE -> {
+                currentTab = 0
+                screenshotSwapModeEnabled = true
+                selectedScreenshotSwapOrderId = ""
+                renderCurrentTab()
+            }
+        }
+        if (completedDateChanged) renderCurrentTab()
+    }
+
+    private fun showLatestDiagnosticReport() {
+        val report = getSharedPreferences("app_self_diagnostic", MODE_PRIVATE)
+            .getString("latest_report", "尚未執行自檢。") ?: "尚未執行自檢。"
+        AlertDialog.Builder(this)
+            .setTitle("外送助手｜全功能自檢")
+            .setMessage(report)
+            .setPositiveButton("重新自檢") { _, _ ->
+                runCatching {
+                    ContextCompat.startForegroundService(
+                        this,
+                        Intent(this, OverlayService::class.java)
+                            .setAction(OverlayService.ACTION_RUN_SELF_DIAGNOSTIC)
+                    )
+                }.onFailure { error ->
+                    Log.e("SelfDiagnostic", "Unable to restart self-diagnostic service", error)
+                    Toast.makeText(this, "自檢啟動失敗：SD01", Toast.LENGTH_LONG).show()
+                }
+            }
+            .setNegativeButton("關閉", null)
+            .show()
     }
 
     override fun onPause() {
@@ -3083,6 +3197,33 @@ class MainActivity : AppCompatActivity() {
     private fun buildSettingsPage(): View {
         val box = column()
         val cfg = store.getLawConfig()
+
+        val diagnosticSummary = getSharedPreferences("app_self_diagnostic", MODE_PRIVATE)
+            .getString("latest_summary", "尚未執行自檢")
+        box.addView(card("全功能自檢", diagnosticSummary ?: "尚未執行自檢", Color.parseColor("#38BDF8")))
+        box.addView(actionButton("查看自檢錯誤碼與接線結果") {
+            showLatestDiagnosticReport()
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply {
+                topMargin = dp(4)
+            }
+        })
+        box.addView(actionButton("重新執行全功能自檢") {
+            runCatching {
+                ContextCompat.startForegroundService(
+                    this,
+                    Intent(this, OverlayService::class.java)
+                        .setAction(OverlayService.ACTION_RUN_SELF_DIAGNOSTIC)
+                )
+            }.onFailure { error ->
+                Log.e("SelfDiagnostic", "Unable to start self-diagnostic service", error)
+                Toast.makeText(this, "自檢啟動失敗：SD01", Toast.LENGTH_LONG).show()
+            }
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply {
+                topMargin = dp(4)
+            }
+        })
 
         box.addView(
             card(

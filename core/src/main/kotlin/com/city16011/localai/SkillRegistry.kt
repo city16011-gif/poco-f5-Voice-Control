@@ -8,7 +8,8 @@ data class SkillDescriptor(
     val requiredPermissions: Set<String> = emptySet(),
     val hasSideEffects: Boolean = false,
     val requiresExplicitConfirmation: Boolean = hasSideEffects,
-    val triggerPhrases: Set<String> = emptySet()
+    val triggerPhrases: Set<String> = emptySet(),
+    val operations: Set<AssistantOperation> = emptySet()
 ) {
     init {
         require(id.isNotBlank())
@@ -66,6 +67,20 @@ class SkillRegistry {
                 trigger.isNotEmpty() && normalized.contains(trigger)
             }
         }
+        return when (matches.size) {
+            0 -> SkillMatch(null)
+            1 -> SkillMatch(matches.single())
+            else -> SkillMatch(null, matches.map { it.id })
+        }
+    }
+
+    /** Resolve an already parsed APP operation to its owning authorized skill. */
+    fun matchForOperation(
+        operation: AssistantOperation,
+        grantedCapabilities: Set<String>,
+        grantedPermissions: Set<String>
+    ): SkillMatch {
+        val matches = availableFor(grantedCapabilities, grantedPermissions).filter { operation in it.operations }
         return when (matches.size) {
             0 -> SkillMatch(null)
             1 -> SkillMatch(matches.single())
