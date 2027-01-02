@@ -290,21 +290,26 @@ class LocalAiEngineTest {
         val expected = AssistantOperation.QUERY_PERIOD_REPORT
         listOf(
             "打開本週",
+            "幫我打開本週",
+            "幫我打開上週",
             "開本周統計",
             "打開本月",
-            "看上週",
             "開上個禮拜報表",
             "打開今日",
             "開今天統計",
             "切換到上週",
+            "幫我切到上週",
+            "跳到本週",
             "切本週",
             "換成上個月"
         ).forEach { phrase ->
             assertEquals(expected, engine.process(phrase).operation, phrase)
+            assertEquals(true, engine.isPeriodReportOpenRequest(phrase), phrase)
         }
+        assertEquals(null, engine.process("看上週").operation)
         assertEquals(ReportPeriod.THIS_WEEK, engine.parseReportPeriod("打開本週"))
         assertEquals(ReportPeriod.THIS_MONTH, engine.parseReportPeriod("打開本月"))
-        assertEquals(ReportPeriod.LAST_WEEK, engine.parseReportPeriod("看上週"))
+        assertEquals(ReportPeriod.LAST_WEEK, engine.parseReportPeriod("幫我打開上週"))
         assertEquals(ReportPeriod.TODAY, engine.parseReportPeriod("打開今日"))
         assertEquals(ReportPeriod.TODAY, engine.parseReportPeriod("今天統計"))
         assertEquals(ReportPeriod.LAST_WEEK, engine.parseReportPeriod("切換到上週"))
