@@ -190,7 +190,8 @@ class LocalAiEngine(
         // Questions remain questions; explicit requests take priority over emotional wording.
         if (hasQuestionPunctuation ||
             value.endsWith("嗎") ||
-            QUESTION_WORDS.any { phrase -> value.contains(phrase) }
+            QUESTION_WORDS.any { phrase -> value.contains(phrase) } ||
+            isDatedReportQuery(commandText)
         ) {
             return Intent.QUESTION
         }
@@ -203,6 +204,18 @@ class LocalAiEngine(
 
         // Ordinary statements, including longer ones, are conversation rather than errors.
         return Intent.CHAT
+    }
+
+    /** Short date+metric utterances such as「昨天收入」are read queries, not casual chat. */
+    private fun isDatedReportQuery(value: String): Boolean {
+        val hasDate = listOf("今天", "今日", "昨天", "昨日", "前天", "大前天").any(value::contains)
+        val hasMetric = listOf(
+            "收入", "賺", "現金", "加成", "獎勵", "小費", "幾單", "幾筆",
+            "公里", "里程", "工時", "接單時間", "差額", "專法", "每公里", "時薪", "報表", "統計"
+        ).any(value::contains)
+        val queryLead = listOf("今天", "今日", "昨天", "昨日", "前天", "大前天", "看", "查", "問", "那").any(value::startsWith)
+        val conversationalTail = listOf("不錯", "還不錯", "很好", "很少", "很多", "不多", "蠻好", "還好", "不太好").any(value::contains)
+        return hasDate && hasMetric && queryLead && !conversationalTail
     }
 
     private fun matchesWhole(value: String, phrases: List<String>): Boolean =
