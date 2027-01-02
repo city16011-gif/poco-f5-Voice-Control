@@ -1208,7 +1208,7 @@ class OverlayService : Service() {
                 voiceSpeechDetected = false
                 val coldStartError = error == SpeechRecognizer.ERROR_CLIENT ||
                     error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY || error == SpeechRecognizer.ERROR_NETWORK
-                if (coldStartError && elapsedSinceStart in 0..500L) {
+                if (coldStartError && (elapsedSinceStart in 0..500L || voiceColdStartRetryUsed)) {
                     if (!voiceColdStartRetryUsed && voiceConversationActive) {
                         voiceColdStartRetryUsed = true
                         // 手機麥克風首次啟動失敗後，第二順位才嘗試可用的藍牙安全帽；沒有藍牙就仍用手機麥克風。
@@ -1285,7 +1285,11 @@ class OverlayService : Service() {
 
                 if (bluetoothDevice != null) {
                     audio.mode = AudioManager.MODE_IN_COMMUNICATION
-                    bluetoothScoStarted = audio.setCommunicationDevice(bluetoothDevice)
+                    val routeRequested = audio.setCommunicationDevice(bluetoothDevice)
+                    val activeDevice = audio.communicationDevice
+                    bluetoothScoStarted = routeRequested && activeDevice != null &&
+                        activeDevice.id == bluetoothDevice.id &&
+                        (activeDevice.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO || activeDevice.type == AudioDeviceInfo.TYPE_BLE_HEADSET)
                     if (!bluetoothScoStarted) {
                         previousAudioMode?.let { audio.mode = it }
                         voiceAudioManager = null
