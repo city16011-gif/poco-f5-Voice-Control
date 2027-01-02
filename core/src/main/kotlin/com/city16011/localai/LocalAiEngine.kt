@@ -56,6 +56,53 @@ class LocalAiEngine(
         )
     }
 
+    /** Parse cash-write details in the core; the host only resolves the ordinal to an APP order. */
+    fun parseCashWriteRequest(input: String): ParsedCashWriteRequest {
+        val normalized = input.replace(" ", "").replace("　", "")
+        val ordinal = parseOrderOrdinal(normalized)
+        val amountText = normalized
+            .replace(Regex("""(?:[0-9]{4}[年/-])?[0-9]{1,2}[月/-][0-9]{1,2}(?:日|號|号)?"""), "")
+            .replace(Regex("""第[一二兩三四五六七八九十0-9]+筆"""), "")
+        val numeric = Regex("""(?<!\d)\d{1,6}(?:\.\d{1,2})?(?!\d)""").find(amountText)?.value
+        val amount = numeric?.toDoubleOrNull() ?: run {
+            val chinese = Regex("""[零〇一二兩三四五六七八九十百千萬万]+""").find(amountText)?.value
+            chinese?.let { parseChineseNumber(it)?.toDouble() }
+        }
+        return ParsedCashWriteRequest(ordinal, amount)
+    }
+
+    fun parseOrderOrdinal(input: String): Int? {
+        val raw = Regex("""第([一二兩三四五六七八九十\d]+)筆""").find(input)?.groupValues?.getOrNull(1)
+            ?: return null
+        return raw.toIntOrNull() ?: parseChineseNumber(raw)?.toInt()
+    }
+
+    private fun parseChineseNumber(value: String): Long? {
+        val digits = mapOf('零' to 0L, '〇' to 0L, '一' to 1L, '二' to 2L, '兩' to 2L, '三' to 3L, '四' to 4L, '五' to 5L, '六' to 6L, '七' to 7L, '八' to 8L, '九' to 9L)
+        if (value.isBlank()) return null
+        if (value.all { it in digits }) return value.fold(0L) { acc, ch -> acc * 10L + (digits[ch] ?: 0L) }
+        var total = 0L
+        var section = 0L
+        var number = 0L
+        for (ch in value) {
+            val digit = digits[ch]
+            if (digit != null) number = digit
+            else {
+                val unit = when (ch) { '十' -> 10L; '百' -> 100L; '千' -> 1000L; '萬', '万' -> 10000L; else -> return null }
+                if (unit == 10000L) {
+                    section = (section + number) * unit
+                    total += section
+                    section = 0L
+                    number = 0L
+                } else {
+                    section += (if (number == 0L) 1L else number) * unit
+                    number = 0L
+                }
+            }
+        }
+        return total + section + number
+    }
+
     fun recentContext(): List<String> = context.toList()
 
     fun clearSession() {
