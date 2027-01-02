@@ -177,7 +177,7 @@ class AssistantRuntime(
         // zero or negative values; otherwise comparisons can silently miss bad reads.
         val fareValid = fare.isFinite() && fare > 0.0
         val distanceValid = distanceKm.isFinite() && distanceKm > 0.0
-        val minutesValid = ocrMinutes == null || (ocrMinutes.isFinite() && ocrMinutes > 0.0)
+        val minutesValid = ocrMinutes != null && ocrMinutes.isFinite() && ocrMinutes > 0.0
         val cashValid = cashCollected.isFinite() && cashCollected >= 0.0
 
         if (hasCashPayment && (!cashValid || cashCollected <= 0.0)) {
