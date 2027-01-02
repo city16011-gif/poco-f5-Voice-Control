@@ -1091,7 +1091,7 @@ class OverlayService : Service() {
                 speakAiMessage("現在沒有需要補填現金的訂單喔。", continueConversation = true)
                 return
             }
-            val ordinal = extractCashOrdinal(text)
+            val ordinal = cashDetails?.ordinal
             if (ordinal == null) {
                 speakAiMessage("請再說一次，明確包含第幾筆現金單和金額，我才不會填錯。", continueConversation = true)
                 return
