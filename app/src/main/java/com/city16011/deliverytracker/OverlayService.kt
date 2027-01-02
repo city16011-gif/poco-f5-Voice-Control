@@ -994,6 +994,29 @@ class OverlayService : Service() {
         return false
     }
 
+    /** New core owns intent selection; this adapter only invokes existing APP navigation. */
+    private fun dispatchCoreOperation(operation: com.city16011.localai.AssistantOperation?): Boolean {
+        val targetTab = when (operation) {
+            com.city16011.localai.AssistantOperation.SHOW_HOME -> 0
+            com.city16011.localai.AssistantOperation.SHOW_REPORT -> 1
+            com.city16011.localai.AssistantOperation.SHOW_COMPLETED -> 2
+            com.city16011.localai.AssistantOperation.SHOW_SETTINGS -> 3
+            else -> return false
+        }
+        val label = when (targetTab) {
+            0 -> "主頁"
+            1 -> "統計頁"
+            2 -> "完成頁"
+            else -> "設定頁"
+        }
+        if (openMainActivity(targetTab)) {
+            speakAiMessage("好，幫你打開" + label + "。", continueConversation = true)
+        } else {
+            speakAiMessage("目前無法把外送助手切到前景。", continueConversation = true)
+        }
+        return true
+    }
+
     private fun openMainActivity(targetTab: Int?): Boolean {
         return runCatching {
             val intent = Intent(this, MainActivity::class.java).apply {
@@ -1112,6 +1135,9 @@ class OverlayService : Service() {
             }
             return
         }
+
+        // The new core selects the APP operation; existing host APIs perform the navigation.
+        if (dispatchCoreOperation(semantic?.operation)) return
 
         if (text.contains("備份") && !text.contains("還原")) {
             speakAiMessage("這個沒設定。", continueConversation = true)
