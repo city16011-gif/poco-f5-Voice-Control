@@ -186,7 +186,12 @@ class OverlayService : Service() {
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         store = OrderStore(applicationContext)
         voiceAssistantCore = VoiceAssistantCore().also { core ->
-            if (!core.start()) Log.e("VoiceAssistantCore", "Local-AI core startup check failed")
+            val coreReady = runCatching { core.start() }.getOrDefault(false)
+            getSharedPreferences("ai_background_guard", MODE_PRIVATE).edit()
+                .putBoolean(StartupSelfCheck.KEY_CORE_READY, coreReady)
+                .putLong(StartupSelfCheck.KEY_CORE_CHECKED_AT, System.currentTimeMillis())
+                .apply()
+            if (!coreReady) Log.e("VoiceAssistantCore", "Local-AI core startup check failed")
         }
         initializeAiSpeech()
         appIsVisible = getSharedPreferences("overlay_visibility", MODE_PRIVATE)
