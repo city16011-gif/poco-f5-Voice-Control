@@ -804,10 +804,14 @@ class OverlayService : Service() {
         val orderCount = snapshot?.orderCount ?: stats.orderCount
         val totalKm = stats.totalKm
         val perKm = snapshot?.averagePerKm ?: if (totalKm > 0.0) grossFare / totalKm else 0.0
+        // Today and biweekly voice queries must report the selected range, not the weekly accumulator.
+        // Keep the APP's existing weekly accumulator for THIS_WEEK and its saved snapshot for LAST_WEEK.
         val income = snapshot?.totalIncome ?: if (
-            query.period == com.city16011.localai.ReportPeriod.LAST_WEEK ||
+            query.period == com.city16011.localai.ReportPeriod.TODAY ||
+            query.period == com.city16011.localai.ReportPeriod.BIWEEK ||
             query.period == com.city16011.localai.ReportPeriod.THIS_MONTH ||
-            query.period == com.city16011.localai.ReportPeriod.LAST_MONTH
+            query.period == com.city16011.localai.ReportPeriod.LAST_MONTH ||
+            query.period == com.city16011.localai.ReportPeriod.LAST_WEEK
         ) {
             orders.sumOf { it.fare - it.cashCollected }
         } else {
