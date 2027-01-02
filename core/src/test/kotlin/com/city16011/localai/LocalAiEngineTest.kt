@@ -1,0 +1,98 @@
+package com.city16011.localai
+
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class LocalAiEngineTest {
+    @Test
+    fun routesTodayOrdersWithoutMisreadingCasualStatements() {
+        val engine = LocalAiEngine()
+        assertEquals(
+            AssistantOperation.QUERY_TODAY_ORDERS,
+            engine.process("看今天所有訂單").operation
+        )
+        val casual = engine.process("我今天先去跑幾個小時")
+        assertEquals(Intent.CHAT, casual.intent)
+        assertNull(casual.operation)
+    }
+
+    @Test
+    fun routesCashAndPeriodQueriesSeparatelyFromCashWrites() {
+        val engine = LocalAiEngine()
+        assertEquals(
+            AssistantOperation.QUERY_CASH_STATS,
+            engine.process("今天現金收入多少？").operation
+        )
+        assertEquals(
+            AssistantOperation.QUERY_PERIOD_REPORT,
+            engine.process("本週現金收入").operation
+        )
+        assertEquals(
+            AssistantOperation.PREPARE_CASH_WRITE,
+            engine.process("填第2筆現金300").operation
+        )
+        val details = engine.parseCashWriteRequest("填第2筆現金300")
+        assertEquals(2, details.ordinal)
+        assertEquals(300.0, details.amount)
+        assertNull(engine.parseCashWriteRequest("今天現金收入多少？").amount)
+    }
+
+    @Test
+    fun understandsTaiwanWeekAndMonthPhrasesAndReportMetrics() {
+        val engine = LocalAiEngine()
+        assertEquals(ReportPeriod.LAST_WEEK, engine.parseReportPeriod("上個禮拜平均每公里"))
+        assertEquals(ReportPeriod.LAST_MONTH, engine.parseReportPeriod("上個月收入"))
+        assertEquals(ReportPeriod.THIS_WEEK, engine.parseReportPeriod("這禮拜完成幾單"))
+        assertEquals(ReportPeriod.BIWEEK, engine.parseReportPeriod("雙週現金收入"))
+        val parser = ReportQueryParser()
+        assertEquals(ReportMetric.RATE_PER_KM, parser.parseMetric("本週平均每公里"))
+        assertEquals(ReportMetric.CASH, parser.parseMetric("本週現金收入"))
+        assertEquals(ReportMetric.DISTANCE, parser.parseMetric("本週總公里"))
+    }
+
+    @Test
+    fun metricOnlyParsingDoesNotOverwritePreviousDateContext() {
+        val parser = ReportQueryParser()
+        val now = ZonedDateTime.of(2027, 1, 2, 12, 0, 0, 0, ZoneId.of("Asia/Taipei"))
+            .toInstant().toEpochMilli()
+        assertEquals("2027-01-01", parser.parse("昨天收入", now)?.date?.toString())
+        parser.parseMetric("本週現金收入")
+        assertEquals("2027-01-01", parser.parse("那現金", now)?.date?.toString())
+    }
+
+    @Test
+    fun completedOrderDateUsesUberFourAmBoundary() {
+        val engine = LocalAiEngine()
+        val zone = ZoneId.of("Asia/Taipei")
+        val beforeBoundary = ZonedDateTime.of(2027, 1, 2, 3, 59, 0, 0, zone).toInstant().toEpochMilli()
+        val atBoundary = ZonedDateTime.of(2027, 1, 2, 4, 0, 0, 0, zone).toInstant().toEpochMilli()
+        assertEquals("2027-01-01", engine.parseCompletedDate("今天完成單", beforeBoundary))
+        assertEquals("2027-01-02", engine.parseCompletedDate("今天完成單", atBoundary))
+    }
+
+    @Test
+    fun restrictedVoiceMutationsAreDeniedButTirePressureQueryIsAvailable() {
+        val engine = LocalAiEngine()
+        assertEquals(
+            AssistantOperation.DENY_ORDER_MUTATION,
+            engine.process("標記完成第1筆訂單").operation
+        )
+        assertEquals(
+            AssistantOperation.DENY_BACKUP_OPERATION,
+            engine.process("幫我備份").operation
+        )
+        assertEquals(
+            AssistantOperation.DENY_TIME_MUTATION,
+            engine.process("重設接單時間").operation
+        )
+        assertEquals(
+            AssistantOperation.QUERY_TIRE_PRESSURE,
+            engine.process("查胎壓").operation
+        )
+        assertTrue(engine.process("你好").intent == Intent.GREETING)
+    }
+}
