@@ -515,7 +515,13 @@ class LocalAiEngine(
             "開啟懸浮球", "打開懸浮球"
         )
         val OP_HIDE_FLOATING_BALL = listOf("收起懸浮球", "把懸浮球收起來", "隱藏懸浮球", "關掉懸浮球")
-        val OP_APP_TO_BACKGROUND = listOf("app回到背景", "app退到背景", "讓app回到背景", "把app退到背景", "app退到後台", "把app縮到背景", "主畫面回到背景", "主畫面退到背景")
+        val OP_APP_TO_BACKGROUND = listOf(
+            "app回到背景", "app退到背景", "讓app回到背景", "把app退到背景", "app退到後台",
+            "把app縮到背景", "主畫面回到背景", "主畫面退到背景",
+            "回到桌面", "回手機桌面", "回手機主畫面", "回到手機主畫面",
+            "退回桌面", "退到桌面", "最小化外送助手", "把外送助手縮小",
+            "把外送助手退到背景", "外送助手回到背景", "外送助手退到後台"
+        )
         val OP_APP_TO_FOREGROUND = listOf(
             "打開app", "開啟app", "把app打開", "app打開", "app開啟",
             "回到app", "打開外送助手", "開啟外送助手", "顯示app"
