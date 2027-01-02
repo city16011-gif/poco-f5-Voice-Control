@@ -79,6 +79,7 @@ class OverlayService : Service() {
     private var ttsReady = false
     private var speechRecognizer: SpeechRecognizer? = null
     private var voiceCaptureActive = false
+    private var voiceRestartAttempts = 0
     private var voiceConversationActive = false
     private var voiceSpeechDetected = false
     private var voiceIdleDeadlineMs = 0L
@@ -554,6 +555,7 @@ class OverlayService : Service() {
                 pendingAiSpeech = null; endVoiceConversation(); textToSpeech?.stop(); updateBallValues(); return
             }
             voiceConversationActive = true; voiceSpeechDetected = false; voiceIdleDeadlineMs = 0L
+            voiceRestartAttempts = 0
             startVoiceCapture(); return
         }
         val singleTap = Runnable { pendingIdleTap = null; setExpanded(!expanded) }
@@ -1140,6 +1142,8 @@ class OverlayService : Service() {
             endVoiceConversation(); speakAiMessage("目前手機沒有可用的語音辨識服務。"); return
         }
         if (!keepAudioRoute || voiceAudioManager == null) prepareVoiceAudioRoute()
+        // 先顯示收音狀態，不必等辨識服務回報 onReadyForSpeech。
+        if (isIdleZeroBall()) startVoiceBall() else if (hasBallData()) startSquareVoiceFrame()
         val routedToBluetooth = bluetoothScoStarted
         val recognizer = runCatching {
             if (!routedToBluetooth && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SpeechRecognizer.isOnDeviceRecognitionAvailable(this))
@@ -1161,6 +1165,7 @@ class OverlayService : Service() {
                     it.replace(Regex("[\\s，。！？、,.!?；;：:「」『』（）()\\\"']"), "")
                         .replace(Regex("^(欸|喂|嘿|嗨)+"), "")
                 }
+                voiceRestartAttempts = 0
                 stopSpeechRecognizerOnly()
                 if (normalized.any { p -> listOf("好了", "沒事", "没事", "關閉", "关闭", "拜拜").any(p::contains) }) { endVoiceConversation(); return }
                 if (normalized.none(String::isNotBlank)) {
@@ -1191,8 +1196,22 @@ class OverlayService : Service() {
             }
             override fun onError(error: Int) {
                 if (speechRecognizer !== recognizer || !voiceConversationActive) return
-                val hadSpeech = voiceSpeechDetected; stopSpeechRecognizerOnly(); voiceSpeechDetected = false
-                if (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
+                val hadSpeech = voiceSpeechDetected
+                Log.w("VoiceCapture", "SpeechRecognizer error=$error, retry=$voiceRestartAttempts")
+                stopSpeechRecognizerOnly()
+                voiceSpeechDetected = false
+                val transientError = error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY ||
+                    error == SpeechRecognizer.ERROR_CLIENT ||
+                    error == SpeechRecognizer.ERROR_SERVER ||
+                    error == SpeechRecognizer.ERROR_AUDIO ||
+                    error == SpeechRecognizer.ERROR_NETWORK ||
+                    error == SpeechRecognizer.ERROR_NETWORK_TIMEOUT
+                if (transientError && voiceRestartAttempts < 3 && voiceIdleDeadlineMs > System.currentTimeMillis()) {
+                    voiceRestartAttempts++
+                    handler.postDelayed({
+                        if (voiceConversationActive && !voiceCaptureActive) startVoiceCapture(true, false)
+                    }, 600L)
+                } else if (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
                     if (voiceIdleDeadlineMs > System.currentTimeMillis()) handler.postDelayed({ if (voiceConversationActive) startVoiceCapture(true, hadSpeech) }, 250L)
                     else endVoiceConversation()
                 } else endVoiceConversation()
@@ -1212,7 +1231,7 @@ class OverlayService : Service() {
     }
 
     private fun endVoiceConversation() {
-        handler.removeCallbacks(voiceIdleTimeout); clearPendingCashWrite(); pendingBackupDestination = false; voiceConversationActive = false; voiceSpeechDetected = false; voiceIdleDeadlineMs = 0L
+        handler.removeCallbacks(voiceIdleTimeout); clearPendingCashWrite(); pendingBackupDestination = false; voiceConversationActive = false; voiceRestartAttempts = 0; voiceSpeechDetected = false; voiceIdleDeadlineMs = 0L
         stopSpeechRecognizerOnly(); voiceRouteAwaitingTts = false; releaseVoiceAudioRoute(); stopVoiceBall(); updateBallValues()
         Log.i("VoiceCapture", "Conversation closed; microphone and communication route released")
     }
