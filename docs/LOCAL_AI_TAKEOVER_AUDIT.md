@@ -55,3 +55,24 @@ Rule: **replace the decision core, preserve the APP's native hands, mouth, data 
 - Do not change `OrderStore.kt`, `AndroidManifest.xml`, OCR parser rules, timer formulas, legal-difference formula, stacked-order grouping, SAF restore or manual cash UI merely to make the core integration easier.
 - Do not change `poco-f5-2` or `poco-f5-Local-AI` during this Voice-Control integration.
 - Do not merge this draft PR or replace the installed app until the signed build and device regression are verified.
+
+## Expanded native voice-control routes
+
+The voice host now routes additional requests to the same native UI handlers used by the APP buttons. These are UI-entry actions only; they do not silently write settings or order data.
+
+| Voice request | Existing native handler | Safety boundary |
+|---|---|---|
+| 「開始監聽截圖」 | MainActivity screenshot-monitor permission flow | Android permission must still be granted by the user |
+| 「重新讀取截圖」 | Existing latest-screenshot OCR flow | Existing gallery/source selection behavior is preserved |
+| 「切到外送模式」 / 「切換手動模式」 | Existing home mode selector | Changes the visible input mode only |
+| 「設定專法參數」 | Existing law-configuration dialog | User reviews and taps Save in the native dialog |
+| 「設定前後輪胎壓」 | Existing tire-pressure dialog | User reviews and taps Save in the native dialog |
+| 「修改總收入」 | Existing total-income editor | User reviews and confirms in the native dialog |
+| 「查看雙週結算」 | Existing biweekly settlement drawer | Read-only expansion |
+| 「互換夾疊截圖」 | Existing stacked screenshot swap mode | User must select two orders from the same stacked group in the UI |
+
+These routes are included in the core route self-check and LocalAiEngineTest. They reuse MainActivity's existing methods via an explicit voice-action intent; the portable core does not call Android UI or persistence APIs.
+
+Order cancellation, pickup/delivery status changes, backup/restore, and timestamp edits remain explicitly denied by voice. Cash entry remains a separate exact-order/exact-amount confirmation flow.
+
+The expanded route set is not the final definition of full APP coverage. Any remaining native control that is safe to expose should be mapped to an explicit operation, host adapter, and test; operations that mutate orders or perform destructive backup/time changes remain restricted.
