@@ -343,9 +343,9 @@ class LocalAiEngine(
             (OP_QUERY_COMPLETED_ORDERS.any(command::contains) || isCompletedOrderQuery(command)) ->
                 AssistantOperation.QUERY_COMPLETED_ORDERS
             isCashWriteRequest(command, hasQuestionPunctuation = false) -> AssistantOperation.PREPARE_CASH_WRITE
+            isPeriodReportQuery(command) -> AssistantOperation.QUERY_PERIOD_REPORT
             isCashStatsQuery(command) -> AssistantOperation.QUERY_CASH_STATS
             isTirePressureQuery(command) -> AssistantOperation.QUERY_TIRE_PRESSURE
-            isPeriodReportQuery(command) -> AssistantOperation.QUERY_PERIOD_REPORT
             isOrderMutationRequest(command) -> AssistantOperation.DENY_ORDER_MUTATION
             isBackupOperationRequest(command) -> AssistantOperation.DENY_BACKUP_OPERATION
             isTimeMutationRequest(command) -> AssistantOperation.DENY_TIME_MUTATION
