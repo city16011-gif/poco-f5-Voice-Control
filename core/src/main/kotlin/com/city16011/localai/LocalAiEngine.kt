@@ -271,11 +271,17 @@ class LocalAiEngine(
     }
 
     private fun isCompletedOrderQuery(command: String): Boolean {
-        if (command.contains("這單")) return true
+        if (command.contains("這單")) {
+            return listOf("多少", "差額", "資料", "金額", "店家", "哪家", "公里", "時間")
+                .any(command::contains)
+        }
         val mentionsCompletedOrder = command.contains("完成單") || command.contains("完成訂單")
         if (!mentionsCompletedOrder) return false
-        return listOf("查", "看", "列", "念", "讀", "第", "資料", "差額", "多少", "幾筆", "幾單", "有哪些")
-            .any(command::contains)
+        val hasDate = listOf("今天", "今日", "昨天", "昨日").any(command::contains) ||
+            Regex("""(?:(\d{4})[年/-])?\d{1,2}[月/-]\d{1,2}""").containsMatchIn(command)
+        return hasDate ||
+            listOf("查", "看", "列", "念", "讀", "第", "資料", "差額", "多少", "幾筆", "幾單", "有哪些")
+                .any(command::contains)
     }
 
     private fun isCashWriteRequest(command: String, hasQuestionPunctuation: Boolean): Boolean {
