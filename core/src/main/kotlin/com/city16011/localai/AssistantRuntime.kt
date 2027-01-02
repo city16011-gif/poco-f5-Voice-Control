@@ -33,6 +33,9 @@ class AssistantRuntime(
         return report
     }
 
+    /** Read-only recheck for the user's on-demand self-test; never changes runtime readiness. */
+    fun inspectDiagnostics(): DiagnosticReport = diagnostics.run()
+
     fun handle(request: AssistantRequest): AssistantResponse {
         check(started) { "Assistant runtime is not ready; call start() and resolve diagnostics first." }
         require(request.text.isNotBlank()) { "Request text must not be blank" }
