@@ -149,7 +149,7 @@ class AssistantRuntime(
     fun parsePeriodReportQuery(text: String, nowEpochMs: Long = System.currentTimeMillis()): ParsedPeriodReportQuery? {
         check(started) { "Assistant runtime is not ready." }
         val period = engine.parseReportPeriod(text) ?: return null
-        val metric = reportQueryParser.parse(text, nowEpochMs)?.metric ?: ReportMetric.FULL_REPORT
+        val metric = reportQueryParser.parseMetric(text)
         return ParsedPeriodReportQuery(period, metric)
     }
 
