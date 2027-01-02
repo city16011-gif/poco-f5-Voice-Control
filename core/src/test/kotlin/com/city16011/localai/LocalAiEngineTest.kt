@@ -41,6 +41,8 @@ class LocalAiEngineTest {
         assertEquals(AssistantOperation.RELOAD_LATEST_SCREENSHOT, engine.process("重新讀取截圖").operation)
         assertEquals(AssistantOperation.SET_DELIVERY_MODE, engine.process("切到外送模式").operation)
         assertEquals(AssistantOperation.SET_MANUAL_MODE, engine.process("切換手動模式").operation)
+        assertEquals(AssistantOperation.OPEN_LAW_CONFIG_EDITOR, engine.process("設定專法參數").operation)
+        assertEquals(AssistantOperation.OPEN_TIRE_PRESSURE_EDITOR, engine.process("設定前後輪胎壓").operation)
         assertNull(engine.process("不要切換手動模式").operation)
     }
 
