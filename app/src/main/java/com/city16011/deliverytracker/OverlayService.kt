@@ -59,6 +59,8 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import com.city16011.localai.Intent as LocalAiIntent
+import com.city16011.localai.ParsedReportQuery
+import com.city16011.localai.ReportMetric
 
 class OverlayService : Service() {
 
@@ -655,6 +657,61 @@ class OverlayService : Service() {
 
     private fun formatMoney(value: Double): String = String.format(Locale.TAIWAN, "%.0f", value)
 
+    /** Read-only daily report adapter. Date keys follow OrderStore's 04:00 Uber-day rule. */
+    private fun dateReportReply(query: ParsedReportQuery): String {
+        val dateKey = query.date.toString()
+        val orders = store.getCompletedOrdersByDate(dateKey)
+        val dateLabel = query.date.format(java.time.format.DateTimeFormatter.ofPattern("yyyy/MM/dd", Locale.TAIWAN))
+        if (orders.isEmpty()) return "${dateLabel} 目前沒有完成的訂單資料。"
+
+        val config = store.getLawConfig(query.date.atStartOfDay(java.time.ZoneId.of("Asia/Taipei")).toInstant().toEpochMilli())
+        val stats = DiffEngine.summarize(orders, config)
+        val bonus = orders.sumOf { it.bonusAmount?.takeIf { amount -> amount > 0.0 } ?: 0.0 }
+        val workMs = orders.sumOf { order ->
+            DiffEngine.calcOrderServiceDurationMs(
+                order,
+                order.deliveredAtMs.takeIf { it > 0L } ?: System.currentTimeMillis()
+            )
+        }
+        val workMinutes = workMs / 60_000L
+        val lawDiff = orders.sumOf { order ->
+            order.lawDiffAmount ?: DiffEngine.calcOrderLawDiff(
+                order,
+                store.getLawConfig(order.timerStartedAtMs.takeIf { it > 0L } ?: order.createdAtMs),
+                order.deliveredAtMs.takeIf { it > 0L } ?: System.currentTimeMillis(),
+                orders.count { it.groupId == order.groupId }.coerceAtLeast(1)
+            )
+        }
+        val perKm = if (stats.totalKm > 0.0) stats.grossFare / stats.totalKm else 0.0
+        val income = stats.netIncome
+
+        return when (query.metric) {
+            ReportMetric.TOTAL_INCOME ->
+                "${dateLabel} 總收入是${formatMoney(income)}元。"
+            ReportMetric.GROSS_FARE ->
+                "${dateLabel} 跑單總金額是${formatMoney(stats.grossFare)}元。"
+            ReportMetric.CASH ->
+                "${dateLabel} 現金收取總額是${formatMoney(stats.cashCollected)}元。"
+            ReportMetric.BONUS ->
+                "${dateLabel} 加成、小費和獎勵總共${formatMoney(bonus)}元。"
+            ReportMetric.ORDER_COUNT ->
+                "${dateLabel} 完成${stats.orderCount}單。"
+            ReportMetric.DISTANCE ->
+                "${dateLabel} 總里程${String.format(Locale.TAIWAN, "%.1f", stats.totalKm)}公里。"
+            ReportMetric.WORK_DURATION ->
+                "${dateLabel} 累計接單時間${workMinutes / 60}小時${workMinutes % 60}分鐘。"
+            ReportMetric.LAW_DIFF ->
+                "${dateLabel} 專法差額合計${formatMoney(lawDiff)}元。"
+            ReportMetric.RATE_PER_KM ->
+                "${dateLabel} 平均每公里${String.format(Locale.TAIWAN, "%.1f", perKm)}元。"
+            ReportMetric.FULL_REPORT ->
+                "${dateLabel} 完成${stats.orderCount}單，跑單總金額${formatMoney(stats.grossFare)}元，" +
+                    "現金${formatMoney(stats.cashCollected)}元，總收入${formatMoney(income)}元，" +
+                    "加成與獎勵${formatMoney(bonus)}元，里程${String.format(Locale.TAIWAN, "%.1f", stats.totalKm)}公里，" +
+                    "接單時間${workMinutes / 60}小時${workMinutes % 60}分鐘，專法差額${formatMoney(lawDiff)}元。"
+        }
+    }
+
     private fun todayStatsReply(question: String): String {
         val now = System.currentTimeMillis()
         val todayStart = Calendar.getInstance(Locale.TAIWAN).apply {
@@ -1120,6 +1177,14 @@ class OverlayService : Service() {
         }
 
         val amount = extractVoiceAmount(text)
+        val rangePeriodQuery = listOf("本週", "本周", "上週", "上周", "本月", "雙週", "雙周", "兩週", "兩周").any(text::contains)
+        val reportQuery = if (amount == null && !rangePeriodQuery) {
+            runCatching { voiceAssistantCore?.parseReportQuery(rawText, System.currentTimeMillis()) }.getOrNull()
+        } else null
+        if (reportQuery != null) {
+            speakAiMessage(dateReportReply(reportQuery), continueConversation = true)
+            return
+        }
         if (text.contains("現金") && amount == null) {
             speakAiMessage(todayStatsReply(text), continueConversation = true)
             return
