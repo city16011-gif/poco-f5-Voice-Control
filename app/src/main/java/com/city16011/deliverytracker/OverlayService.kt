@@ -1642,9 +1642,8 @@ class OverlayService : Service() {
         ) {
             runCatching { voiceAssistantCore?.parseReportQuery(rawText, System.currentTimeMillis()) }.getOrNull()
         } else null
-        val operationDecision = semantic?.decision?.nextStep
-        val operationMayDispatch = operationDecision == com.city16011.localai.NextStep.PROPOSE_SKILL ||
-            operationDecision == com.city16011.localai.NextStep.DECLINE
+        val operationMayDispatch = semantic != null &&
+            voiceAssistantCore?.mayDispatch(semantic) == true
         if (operationMayDispatch && dispatchCoreOperation(semantic?.operation, rawText, reportQuery)) return
         if (semantic?.operation != null && !operationMayDispatch) {
             speakAiMessage(semantic.message, continueConversation = true)

@@ -116,6 +116,32 @@ class AssistantRuntime(
     }
 
     /**
+     * Final host-dispatch gate. A proposal is dispatchable only when its exact registered
+     * skill still owns the operation and all grants remain present. Declines may reach the
+     * host only for the explicit deny-list so it can explain the refusal without executing.
+     */
+    fun mayDispatch(response: AssistantResponse): Boolean {
+        if (!started) return false
+        val operation = response.operation ?: return false
+        return when (response.decision.nextStep) {
+            NextStep.PROPOSE_SKILL -> {
+                val proposed = response.proposedSkill ?: return false
+                val registered = skillRegistry.find(proposed.id) ?: return false
+                response.proposedSkillId == proposed.id &&
+                    registered == proposed &&
+                    operation in registered.operations &&
+                    capabilities.containsAll(registered.requiredCapabilities) &&
+                    grantedPermissions.containsAll(registered.requiredPermissions) &&
+                    (!registered.hasSideEffects ||
+                        (registered.requiresExplicitConfirmation &&
+                            operation == AssistantOperation.PREPARE_CASH_WRITE))
+            }
+            NextStep.DECLINE -> operation in RESTRICTED_HOST_HANDOFFS
+            else -> false
+        }
+    }
+
+    /**
      * Prepare an action for the host adapter. This only authorizes; it never executes APP code.
      * The host must speak back the exact target when NEEDS_CONFIRMATION is returned.
      */
@@ -309,4 +335,13 @@ class AssistantRuntime(
     }
 
     fun isStarted(): Boolean = started
+
+    private companion object {
+        val RESTRICTED_HOST_HANDOFFS = setOf(
+            AssistantOperation.APP_TO_BACKGROUND,
+            AssistantOperation.DENY_ORDER_MUTATION,
+            AssistantOperation.DENY_BACKUP_OPERATION,
+            AssistantOperation.DENY_TIME_MUTATION
+        )
+    }
 }

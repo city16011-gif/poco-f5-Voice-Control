@@ -2,6 +2,7 @@ package com.city16011.deliverytracker
 
 import com.city16011.localai.ActionSafetyGate
 import com.city16011.localai.AssistantRequest
+import com.city16011.localai.AssistantResponse
 import com.city16011.localai.AssistantRuntime
 import com.city16011.localai.AuthorizationStatus
 import com.city16011.localai.DiagnosticCheck
@@ -341,6 +342,38 @@ internal class VoiceAssistantCore {
                             else "技能接線失敗：" + (failed + unmappedOperations.map { it.name }).joinToString("、"),
                         remediationHint = "檢查 SkillRegistry 觸發詞、能力與權限集合，避免技能重疊或越權。"
                     )
+                },
+                DiagnosticCheck {
+                    val probeRuntime = AssistantRuntime(
+                        engine = LocalAiEngine(maxContext = 2),
+                        diagnostics = StartupDiagnostics(emptyList()),
+                        capabilities = APP_GRANTED_CAPABILITIES,
+                        skillRegistry = registry,
+                        grantedPermissions = APP_GRANTED_PERMISSIONS
+                    )
+                    val ready = probeRuntime.start().coreReady
+                    val navigation = if (ready) probeRuntime.handle(
+                        AssistantRequest("看統計", "dispatch-diagnostic")
+                    ) else null
+                    val restricted = if (ready) probeRuntime.handle(
+                        AssistantRequest("回到桌面", "dispatch-diagnostic")
+                    ) else null
+                    val casual = if (ready) probeRuntime.handle(
+                        AssistantRequest("我今天先去跑幾個小時", "dispatch-diagnostic")
+                    ) else null
+                    val passed = ready &&
+                        navigation?.let(probeRuntime::mayDispatch) == true &&
+                        restricted?.let(probeRuntime::mayDispatch) == true &&
+                        restricted?.decision?.nextStep == com.city16011.localai.NextStep.DECLINE &&
+                        casual?.let(probeRuntime::mayDispatch) == false
+                    probeRuntime.stop()
+                    DiagnosticItem(
+                        id = "local_ai_runtime_dispatch",
+                        status = if (passed) DiagnosticStatus.PASS else DiagnosticStatus.FAIL,
+                        message = if (passed) "Runtime 到 APP 的授權派送與拒絕路徑正常"
+                            else "Runtime 派送關卡測試未通過",
+                        remediationHint = "檢查技能提案、權限驗證與受限操作拒絕路徑。"
+                    )
                 }
             )
         ),
@@ -369,6 +402,9 @@ internal class VoiceAssistantCore {
                 source = InputSource.SPEECH
             )
         )
+
+    /** Only responses approved by the Runtime's exact skill/permission gate may reach APP dispatch. */
+    fun mayDispatch(response: AssistantResponse): Boolean = runtime.mayDispatch(response)
 
     fun parseCashWriteRequest(text: String) = runtime.parseCashWriteRequest(text)
 
