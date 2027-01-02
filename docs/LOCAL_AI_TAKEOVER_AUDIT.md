@@ -30,8 +30,16 @@ Rule: **replace the decision core, preserve the APP's native hands, mouth, data 
 | Timers / order duration / legal-difference calculation | Existing APP timer and `DiffEngine` paths | Report parser can select related read queries; calculations remain in APP | APP logic preserved; broader natural-language query coverage needs tests |
 | Backup / restore | Existing manual UI and backup managers | Voice backup request is denied by core operation | Manual APP path preserved; voice operation intentionally unavailable |
 | Order status / cancel / timestamp changes | Existing manual APP controls | Core denies voice mutation operations | Manual APP path preserved; voice mutation intentionally unavailable |
-| Startup health checks | Existing `StartupSelfCheck` checks overlay/OCR/voice prerequisites | `VoiceAssistantCore.start()` runs core diagnostics for conversation, navigation, cash parsing, date parsing, today's orders, cash/period queries, denied mutation and report detail parsing | Connected at OverlayService startup; diagnostics currently log failure, and full device lifecycle regression remains pending |
+| Startup health checks and recovery | Existing StartupSelfCheck, OverlayService heartbeat guard and OCR service heartbeat | Core startup diagnostics run through VoiceAssistantCore; startup check retries unhealthy overlay/OCR services once, then verifies fresh heartbeats. Spoken「自檢」also attempts overlay reattachment, core restart and OCR restart, waits, then runs the full report | Recovery-and-recheck loop implemented; failures are reported with reasons. Android background restrictions, permission denial and hardware faults may remain non-recoverable and require user action; device regression remains pending |
 | Proactive delivery monitoring | Existing OCR/background heartbeat and overlay refresh | OCR order metadata is forwarded to the core and evaluated once | Partial: OCR field-integrity and cash reminders are active; cross-order historical trends and real-time sensor events are not connected. Heartbeat proves observer liveness only, not end-to-end OCR success. |
+
+## Self-check and recovery behavior
+
+- On each new APP foreground session, StartupSelfCheck checks the prior overlay/OCR health snapshot, requests startup for enabled services, waits for fresh heartbeats, retries an unhealthy service once, and verifies again before reporting.
+- A spoken「自檢」is routed by the new core to the existing host diagnostic adapter. The adapter attempts safe recovery of the overlay window, restarts the core if it is not ready, and restarts the OCR monitor only when the user had enabled it and the required gallery permission remains granted.
+- The manual diagnostic waits for service startup, then records the final diagnostic report and recovery outcome. A start request alone is never treated as proof of recovery.
+- Recovery does not silently grant permissions, start microphone capture, change Bluetooth routing, alter order data, or bypass Android background-execution restrictions. If a service still has no fresh heartbeat, the report identifies it as unrecovered and gives the reason/action needed.
+- Heartbeats prove service-loop liveness, not successful OCR recognition of every screenshot. Hardware-dependent voice/BT behavior and actual screenshot recognition still require device validation.
 
 ## Remaining work and verification boundaries
 
