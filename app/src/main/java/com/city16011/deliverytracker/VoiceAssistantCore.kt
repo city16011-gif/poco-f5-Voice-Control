@@ -100,7 +100,9 @@ internal class VoiceAssistantCore {
                         com.city16011.localai.AssistantOperation.QUERY_TODAY_ORDERS
                     val cashStats = probe.process("今天現金收入").operation ==
                         com.city16011.localai.AssistantOperation.QUERY_CASH_STATS
-                    val passed = todayOrders && cashStats
+                    val periodCashStats = probe.process("本週現金收入").operation ==
+                        com.city16011.localai.AssistantOperation.QUERY_PERIOD_REPORT
+                    val passed = todayOrders && cashStats && periodCashStats
                     DiagnosticItem(
                         id = "local_ai_delivery_queries",
                         status = if (passed) DiagnosticStatus.PASS else DiagnosticStatus.FAIL,
