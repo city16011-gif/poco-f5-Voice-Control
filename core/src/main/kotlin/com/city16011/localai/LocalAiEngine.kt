@@ -360,6 +360,10 @@ class LocalAiEngine(
                 }
             }
         } while (changed)
+        // Explicit order cancellation/deletion is a restricted command, not a conversational negation.
+        if (isOrderMutationRequest(command) && !NEGATION_PREFIXES.any(command::startsWith)) {
+            return AssistantOperation.DENY_ORDER_MUTATION
+        }
         if (NEGATION_PREFIXES.any(command::startsWith)) return null
         return when {
             OP_SELF_DIAGNOSTIC.any(command::startsWith) -> AssistantOperation.RUN_SELF_DIAGNOSTIC
@@ -497,7 +501,9 @@ class LocalAiEngine(
 
     private fun isOrderMutationRequest(command: String): Boolean =
         listOf(
-            "取消訂單", "取消這筆", "取消第", "改狀態", "修改狀態",
+            "取消訂單", "取消單", "取消這筆", "取消這張單", "取消第",
+            "刪除訂單", "刪除單", "刪除這筆", "刪除這張單", "刪除第",
+            "移除訂單", "移除這筆", "改狀態", "修改狀態",
             "已取餐", "標記取餐", "取餐狀態", "完成訂單", "完成這筆", "標記完成", "送達"
         ).any(command::contains)
 
@@ -512,14 +518,18 @@ class LocalAiEngine(
             listOf(
                 "備份", "資料備份", "所有資料備份", "執行備份", "建立備份",
                 "做備份", "進行備份", "開始備份", "自動備份",
-                "關閉自動備份", "啟用自動備份", "設定自動備份"
+                "關閉自動備份", "啟用自動備份", "設定自動備份",
+                "關掉自動備份", "停用自動備份", "自動備份關掉", "自動備份停用",
+                "自動備份開啟", "自動備份啟用", "開啟自動備份"
             ).any(command::startsWith)
     }
 
     private fun isTimeMutationRequest(command: String): Boolean =
         listOf(
             "重設時間", "重置時間", "重設時間戳", "重置時間戳",
-            "重設接單時間", "重置接單時間", "修改接單時間", "改接單時間"
+            "重設接單時間", "重置接單時間", "修改接單時間", "改接單時間",
+            "調整接單時間", "重設訂單時間", "修改訂單時間", "改訂單時間",
+            "修改時間戳", "修改計時", "調整計時"
         ).any(command::contains)
 
     private fun isDirectedAtAssistant(text: String): Boolean {
