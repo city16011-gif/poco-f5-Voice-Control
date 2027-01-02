@@ -683,6 +683,9 @@ class OverlayService : Service() {
             )
         }
         val perKm = if (stats.totalKm > 0.0) stats.grossFare / stats.totalKm else 0.0
+        val averageFare = if (stats.orderCount > 0) stats.grossFare / stats.orderCount else 0.0
+        val workHours = workMs / 3_600_000.0
+        val averageHourly = if (workHours > 0.0) stats.grossFare / workHours else 0.0
         val income = stats.netIncome
 
         return when (query.metric) {
@@ -704,11 +707,16 @@ class OverlayService : Service() {
                 "${dateLabel} 專法差額合計${formatMoney(lawDiff)}元。"
             ReportMetric.RATE_PER_KM ->
                 "${dateLabel} 平均每公里${String.format(Locale.TAIWAN, "%.1f", perKm)}元。"
+            ReportMetric.AVERAGE_FARE ->
+                "${dateLabel} 平均每單${formatMoney(averageFare)}元。"
+            ReportMetric.AVERAGE_HOURLY ->
+                "${dateLabel} 平均時薪${formatMoney(averageHourly)}元。"
             ReportMetric.FULL_REPORT ->
                 "${dateLabel} 完成${stats.orderCount}單，跑單總金額${formatMoney(stats.grossFare)}元，" +
                     "現金${formatMoney(stats.cashCollected)}元，總收入${formatMoney(income)}元，" +
                     "加成與獎勵${formatMoney(bonus)}元，里程${String.format(Locale.TAIWAN, "%.1f", stats.totalKm)}公里，" +
-                    "接單時間${workMinutes / 60}小時${workMinutes % 60}分鐘，專法差額${formatMoney(lawDiff)}元。"
+                    "接單時間${workMinutes / 60}小時${workMinutes % 60}分鐘，平均每單${formatMoney(averageFare)}元，" +
+                    "平均時薪${formatMoney(averageHourly)}元，專法差額${formatMoney(lawDiff)}元。"
         }
     }
 
