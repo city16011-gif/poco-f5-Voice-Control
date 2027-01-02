@@ -984,6 +984,10 @@ class OverlayService : Service() {
                 return true
             }
             com.city16011.localai.AssistantOperation.PREPARE_CASH_WRITE -> return false
+            com.city16011.localai.AssistantOperation.QUERY_PERIOD_REPORT -> {
+                speakAiMessage(todayStatsReply(utterance), continueConversation = true)
+                return true
+            }
             else -> Unit
         }
 
@@ -1215,11 +1219,6 @@ class OverlayService : Service() {
             return
         }
 
-        val statsKeywords = listOf("收入", "賺", "差額", "幾單", "幾筆", "單數", "接單", "公里", "每公里", "時間", "分鐘", "多久", "加成", "獎勵", "小費", "統計", "本週", "本周", "本月", "上週", "上周", "雙週", "雙周", "兩週", "兩周")
-        if (statsKeywords.any(text::contains)) {
-            speakAiMessage(todayStatsReply(text), continueConversation = true)
-            return
-        }
         if (semantic?.proposedSkillId == "cash_write" &&
             semantic.operation == com.city16011.localai.AssistantOperation.PREPARE_CASH_WRITE
         ) {
