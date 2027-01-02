@@ -1430,7 +1430,7 @@ class OverlayService : Service() {
             com.city16011.localai.AssistantOperation.QUERY_PERIOD_REPORT -> {
                 val periodQuery = voiceAssistantCore?.parsePeriodReportQuery(utterance, System.currentTimeMillis())
                 val isOpenRequest = voiceAssistantCore?.isPeriodReportOpenRequest(utterance) == true
-                if (periodQuery != null) openStatsPeriod(periodQuery.period)
+                val opened = periodQuery?.let { openStatsPeriod(it.period) } ?: false
                 if (isOpenRequest && periodQuery != null) {
                     val periodLabel = when (periodQuery.period) {
                         com.city16011.localai.ReportPeriod.TODAY -> "今天"
@@ -1440,7 +1440,11 @@ class OverlayService : Service() {
                         com.city16011.localai.ReportPeriod.LAST_MONTH -> "上個月"
                         com.city16011.localai.ReportPeriod.BIWEEK -> "雙週"
                     }
-                    speakAiMessage("好，幫你打開${periodLabel}統計。", continueConversation = true)
+                    speakAiMessage(
+                        if (opened) "好，幫你打開${periodLabel}統計。"
+                        else "目前無法切換到${periodLabel}統計頁。",
+                        continueConversation = true
+                    )
                 } else {
                     speakAiMessage(
                         periodQuery?.let(::todayStatsReply) ?: reportQuery?.let(::dateReportReply)
