@@ -189,4 +189,27 @@ class LocalAiEngineTest {
         runtime.stop()
     }
 
+    @Test
+    fun colloquialNegationAndJokesNeverBecomeAppActions() {
+        val engine = LocalAiEngine()
+        val refused = engine.process("不要打開統計")
+        assertEquals(Intent.NEGATION, refused.intent)
+        assertNull(refused.operation)
+
+        val joke = engine.process("你又在搞什麼啦")
+        assertEquals(Intent.JOKE, joke.intent)
+        assertNull(joke.operation)
+
+        val casual = engine.process("我今天先去跑幾個小時")
+        assertEquals(Intent.CHAT, casual.intent)
+        assertNull(casual.operation)
+    }
+
+    @Test
+    fun shortFollowUpIsConversationNotAnUnrelatedCommand() {
+        val engine = LocalAiEngine()
+        assertEquals(Intent.FOLLOW_UP, engine.process("那個打開").intent)
+        assertNull(engine.process("那個打開").operation)
+    }
+
 }
