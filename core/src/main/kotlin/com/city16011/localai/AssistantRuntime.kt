@@ -14,6 +14,7 @@ class AssistantRuntime(
     private val grantedPermissions: Set<String> = emptySet(),
     private val actionSafetyGate: ActionSafetyGate = ActionSafetyGate()
 ) {
+    private val reportQueryParser = ReportQueryParser()
     private var started = false
     private var lastReport: DiagnosticReport? = null
     private var activeSessionId: String? = null
@@ -141,6 +142,12 @@ class AssistantRuntime(
     private fun isExplicitConfirmation(text: String): Boolean =
         text.trim().replace(Regex("[\\s，。！!？?、,.；;：:]"), "") == "確認"
 
+    /** Parse report intent/date in the runtime; execution remains in the host adapter. */
+    fun parseReportQuery(text: String, nowEpochMs: Long = System.currentTimeMillis()): ParsedReportQuery? {
+        check(started) { "Assistant runtime is not ready." }
+        return reportQueryParser.parse(text, nowEpochMs)
+    }
+
     fun recentTurns(): List<String> = conversationState.recentTurns()
 
     fun currentTopic(): String? = conversationState.currentTopic()
@@ -154,6 +161,7 @@ class AssistantRuntime(
     private fun clearTransientState() {
         engine.clearSession()
         conversationState.clear()
+        reportQueryParser.clearContext()
         actionSafetyGate.cancel()
         activeSessionId = null
     }
