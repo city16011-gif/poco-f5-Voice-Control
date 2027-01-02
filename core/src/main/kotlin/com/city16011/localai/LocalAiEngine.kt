@@ -414,10 +414,13 @@ class LocalAiEngine(
 
     private fun isTodayOrdersQuery(command: String): Boolean {
         val hasToday = listOf("今天", "今日", "今天的", "今日的").any(command::contains)
-        if (!hasToday) return false
+        val asksForAllDetails = listOf(
+            "所有訂單", "全部訂單", "所有單", "全部單",
+            "每一筆訂單", "每筆訂單", "全部訂單明細", "每一筆訂單的明細", "訂單明細全部"
+        ).any(command::contains)
+        if (!hasToday && !asksForAllDetails) return false
         if (listOf("完成幾單", "完成幾筆", "今天完成", "今日完成").any(command::contains)) return false
-        return listOf("所有訂單", "全部訂單", "所有單", "全部單", "今天訂單", "今日訂單", "今天的訂單", "今日的訂單")
-            .any(command::contains)
+        return asksForAllDetails || listOf("今天訂單", "今日訂單", "今天的訂單", "今日的訂單").any(command::contains)
     }
 
     private fun isCompletedOrderQuery(command: String): Boolean {
