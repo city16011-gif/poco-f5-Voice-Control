@@ -567,7 +567,7 @@ class LocalAiEngine(
             "今天", "今日"
         ).any(command::contains)
         val asksToOpen = listOf(
-            "切換到", "切換", "切到", "跳到", "跳去", "換成", "打開", "開啟", "開", "進入"
+            "切換到", "切換", "切到", "切", "跳到", "跳去", "換成", "打開", "開啟", "開", "進入"
         ).any(command::startsWith)
         return hasPeriod && asksToOpen
     }
