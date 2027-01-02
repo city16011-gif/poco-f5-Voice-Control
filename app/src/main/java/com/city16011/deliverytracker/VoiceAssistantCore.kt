@@ -144,7 +144,7 @@ internal class VoiceAssistantCore {
                         "主頁" to com.city16011.localai.AssistantOperation.SHOW_HOME,
                         "統計" to com.city16011.localai.AssistantOperation.SHOW_REPORT,
                         "完成頁" to com.city16011.localai.AssistantOperation.SHOW_COMPLETED,
-                        "設定" to com.city16011.localai.AssistantOperation.SHOW_SETTINGS,
+                        "看設定" to com.city16011.localai.AssistantOperation.SHOW_SETTINGS,
                         "顯示懸浮球" to com.city16011.localai.AssistantOperation.SHOW_FLOATING_BALL,
                         "收起懸浮球" to com.city16011.localai.AssistantOperation.HIDE_FLOATING_BALL,
                         "打開外送助手" to com.city16011.localai.AssistantOperation.APP_TO_FOREGROUND,
