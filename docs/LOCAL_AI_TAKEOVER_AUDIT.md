@@ -35,12 +35,12 @@ Rule: **replace the decision core, preserve the APP's native hands, mouth, data 
 
 ## Remaining blockers before calling this a complete takeover
 
-1. **Remove host-side semantic leftovers.** `OverlayService.handleVoiceUtterance` still extracts cash amount/order ordinal and handles a completed-order follow-up date/ordinal. Those are decision/parsing responsibilities that should move into core contracts; host should receive structured operation data and execute only.
-2. **Connect APP events to core.** OCR/order updates currently remain in the APP path. `InputSource.APP_EVENT` exists but no verified event bridge feeds OCR results or order changes into `AssistantRuntime`.
-3. **Implement evidence-based proactive checks.** The current heartbeat recovery is not the same as detecting cash-order inconsistencies or order amount/time/distance anomalies. Add only checks grounded in existing APP data and the user's approved scope.
+1. **Finish eliminating host-side decision logic.** Cash amount/ordinal parsing, completed-order date parsing, the 30-second completed-order follow-up state, and cash-stat versus amount-bearing request routing have moved into `LocalAiEngine` / `AssistantRuntime`. The host resolves core-selected order references against `OrderStore` and performs only the permitted read/write.
+2. **Expand APP-event coverage.** OCR now forwards newly parsed order metadata to the core runtime. The core proactively reminds once per order when OCR marks it as cash and no manual cash amount has been recorded. Other OCR/order events are not yet analyzed.
+3. **Implement broader evidence-based proactive checks.** Cash-order reminder is connected; amount/time/distance anomaly checks remain to be added carefully using actual OCR fields and existing APP rules.
 4. **Complete tire-pressure source integration.** Saved manual baseline can be queried; live sensor values require the sensor's actual binding/configuration and must not be fabricated.
 5. **Exercise natural speech and follow-ups.** `LocalAiEngine` is currently a deterministic offline rule-based engine, not a general LLM. Test Taiwanese colloquial phrasing, jokes, negation, ambiguous requests and multi-turn references; don't claim broad semantic understanding until these pass.
-6. **Run verification.** Build and signing verification must pass; then regression-test on the POCO F5 Pro for ASR, TTS, Bluetooth, background floating ball, OCR recovery, navigation, queries and guarded cash writes.
+6. **Run verification.** Build and signing verification have passed for the current compiled revision; regression-test on the POCO F5 Pro for ASR, TTS, Bluetooth, background floating ball, OCR recovery, navigation, queries and guarded cash writes remains pending.
 
 ## Protected files and boundaries
 
