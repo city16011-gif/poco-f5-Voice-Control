@@ -1308,6 +1308,7 @@ class OverlayService : Service() {
                 )
                 return true
             }
+            com.city16011.localai.AssistantOperation.APP_TO_BACKGROUND,
             com.city16011.localai.AssistantOperation.DENY_ORDER_MUTATION,
             com.city16011.localai.AssistantOperation.DENY_BACKUP_OPERATION,
             com.city16011.localai.AssistantOperation.DENY_TIME_MUTATION -> {
@@ -1481,7 +1482,14 @@ class OverlayService : Service() {
         ) {
             runCatching { voiceAssistantCore?.parseReportQuery(rawText, System.currentTimeMillis()) }.getOrNull()
         } else null
-        if (dispatchCoreOperation(semantic?.operation, rawText, reportQuery)) return
+        val operationDecision = semantic?.decision?.nextStep
+        val operationMayDispatch = operationDecision == com.city16011.localai.NextStep.PROPOSE_SKILL ||
+            operationDecision == com.city16011.localai.NextStep.DECLINE
+        if (operationMayDispatch && dispatchCoreOperation(semantic?.operation, rawText, reportQuery)) return
+        if (semantic?.operation != null && !operationMayDispatch) {
+            speakAiMessage(semantic.message, continueConversation = true)
+            return
+        }
         if (reportQuery != null) {
             speakAiMessage(dateReportReply(reportQuery), continueConversation = true)
             return
