@@ -345,6 +345,9 @@ class LocalAiEngine(
             (OP_QUERY_COMPLETED_ORDERS.any(command::contains) || isCompletedOrderQuery(command)) ->
                 AssistantOperation.QUERY_COMPLETED_ORDERS
             isCashWriteRequest(command, hasQuestionPunctuation = false) -> AssistantOperation.PREPARE_CASH_WRITE
+            // A today-specific cash balance remains the dedicated cash query.
+            // Other period metrics (including weekly/monthly cash) use the period report.
+            isTodayCashStatsQuery(command) -> AssistantOperation.QUERY_CASH_STATS
             isPeriodReportQuery(command) || isPeriodReportOpenRequest(command) ->
                 AssistantOperation.QUERY_PERIOD_REPORT
             isCashStatsQuery(command) -> AssistantOperation.QUERY_CASH_STATS
