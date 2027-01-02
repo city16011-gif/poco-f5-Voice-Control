@@ -152,7 +152,11 @@ class AutoScreenshotOcrService : Service() {
                         putExtra(OverlayService.EXTRA_OCR_DISTANCE_KM, order.distanceKm)
                         order.ocrMinutes?.let { putExtra(OverlayService.EXTRA_OCR_MINUTES, it) }
                     }
-                    ContextCompat.startForegroundService(this, appEvent)
+                    runCatching {
+                        ContextCompat.startForegroundService(this, appEvent)
+                    }.onFailure {
+                        Log.e(TAG, "無法把 OCR 訂單事件送到新核心宿主", it)
+                    }
                 }
                 val refresh = Intent(this, OverlayService::class.java).apply {
                     action = OverlayService.ACTION_REFRESH
