@@ -162,7 +162,9 @@ class LocalAiEngine(
         if (GREETING_WORDS.any { phrase -> value == normalize(phrase) }) return Intent.GREETING
 
         // Short follow-ups depend on the previous turn, so recognize them before generic questions.
-        if (FOLLOW_UP_PHRASES.any { phrase -> value.contains(phrase) }) return Intent.FOLLOW_UP
+        if (FOLLOW_UP_PHRASES.any { phrase -> value.contains(phrase) } || isReportMetricFollowUp(value)) {
+            return Intent.FOLLOW_UP
+        }
 
         // Explicit app-navigation and floating-ball requests are commands, even when
         // phrased naturally or softened as a polite question.
@@ -204,6 +206,15 @@ class LocalAiEngine(
 
         // Ordinary statements, including longer ones, are conversation rather than errors.
         return Intent.CHAT
+    }
+
+    /** Short metric references inherit the active report period from the runtime conversation. */
+    private fun isReportMetricFollowUp(value: String): Boolean {
+        if (!value.startsWith("那") || value.length > 10) return false
+        return listOf(
+            "收入", "現金", "加成", "獎勵", "小費", "幾單", "幾筆",
+            "公里", "里程", "工時", "接單時間", "差額", "專法", "每公里", "時薪", "報表"
+        ).any(value::contains)
     }
 
     /** Short date+metric utterances such as「昨天收入」are read queries, not casual chat. */
@@ -361,7 +372,10 @@ class LocalAiEngine(
             }
         } while (changed)
         // Explicit order cancellation/deletion is a restricted command, not a conversational negation.
-        if (isOrderMutationRequest(command) && !NEGATION_PREFIXES.any(command::startsWith)) {
+        val conversationalNegation = listOf(
+            "先不要", "不要", "不用", "不對", "否", "算了", "我不想", "我不要"
+        ).any(command::startsWith)
+        if (isOrderMutationRequest(command) && !conversationalNegation) {
             return AssistantOperation.DENY_ORDER_MUTATION
         }
         if (NEGATION_PREFIXES.any(command::startsWith)) return null
