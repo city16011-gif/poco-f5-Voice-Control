@@ -77,6 +77,10 @@ class LocalAiEngineTest {
         assertEquals(NextStep.PROPOSE_SKILL, allowed.decision.nextStep)
         assertEquals("app_navigation", allowed.proposedSkillId)
 
+        val unmapped = runtime.handle(AssistantRequest("看完成頁", "test-session"))
+        assertEquals(AssistantOperation.SHOW_COMPLETED, unmapped.operation)
+        assertEquals(NextStep.ASK_CLARIFICATION, unmapped.decision.nextStep)
+
         val datedQuery = runtime.handle(AssistantRequest("昨天收入", "test-session"))
         assertEquals(AssistantOperation.QUERY_PERIOD_REPORT, datedQuery.operation)
         assertEquals(NextStep.PROPOSE_SKILL, datedQuery.decision.nextStep)
