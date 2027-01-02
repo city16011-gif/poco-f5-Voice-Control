@@ -151,6 +151,9 @@ internal class VoiceAssistantCore {
 
     fun start(): Boolean = runtime.start().coreReady
 
+    /** Re-run the core semantic, parser, routing and safety self-tests on demand. */
+    fun runDiagnostics() = runtime.runDiagnostics()
+
     fun interpret(text: String) =
         runtime.handle(
             AssistantRequest(
