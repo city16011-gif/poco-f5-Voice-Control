@@ -948,6 +948,61 @@ class OverlayService : Service() {
         }
     }
 
+    /** New core selects the operation; this adapter invokes existing APP capabilities. */
+    private fun dispatchCoreOperation(
+        operation: com.city16011.localai.AssistantOperation?,
+        utterance: String
+    ): Boolean {
+        when (operation) {
+            com.city16011.localai.AssistantOperation.QUERY_COMPLETED_ORDERS -> {
+                val queryDate = parseCompletedDate(utterance) ?: SimpleDateFormat("yyyy-MM-dd", Locale.TAIWAN)
+                    .format(java.util.Date(System.currentTimeMillis() - 4L * 60L * 60L * 1000L))
+                val ordinal = extractCashOrdinal(utterance)
+                if (ordinal != null) {
+                    speakAiMessage(completedOrderReply(utterance, queryDate), continueConversation = true)
+                } else {
+                    speakAiMessage(completedDateSummaryReply(queryDate), continueConversation = true)
+                }
+                return true
+            }
+            com.city16011.localai.AssistantOperation.QUERY_CASH_STATS -> {
+                speakAiMessage(todayStatsReply(utterance), continueConversation = true)
+                return true
+            }
+            com.city16011.localai.AssistantOperation.QUERY_TIRE_PRESSURE -> {
+                val tire = TirePressurePrefs.load(this)
+                val sensor = if (tire.sensorBound) "目前以感測器讀值為準。" else "目前尚未接上胎壓感測器，先以手動基準值為準。"
+                speakAiMessage(
+                    "前輪基準" + formatMoney(tire.front) + tire.unit +
+                        "，後輪基準" + formatMoney(tire.rear) + tire.unit + "。" + sensor,
+                    continueConversation = true
+                )
+                return true
+            }
+            else -> Unit
+        }
+
+        val targetTab = when (operation) {
+            com.city16011.localai.AssistantOperation.SHOW_HOME -> 0
+            com.city16011.localai.AssistantOperation.SHOW_REPORT -> 1
+            com.city16011.localai.AssistantOperation.SHOW_COMPLETED -> 2
+            com.city16011.localai.AssistantOperation.SHOW_SETTINGS -> 3
+            else -> return false
+        }
+        val label = when (targetTab) {
+            0 -> "主頁"
+            1 -> "統計頁"
+            2 -> "完成頁"
+            else -> "設定頁"
+        }
+        if (openMainActivity(targetTab)) {
+            speakAiMessage("好，幫你打開" + label + "。", continueConversation = true)
+        } else {
+            speakAiMessage("目前無法把外送助手切到前景。", continueConversation = true)
+        }
+        return true
+    }
+
     private fun openMainActivity(targetTab: Int?): Boolean {
         return runCatching {
             val intent = Intent(this, MainActivity::class.java).apply {
