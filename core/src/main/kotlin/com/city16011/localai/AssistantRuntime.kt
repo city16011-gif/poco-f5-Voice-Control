@@ -55,7 +55,7 @@ class AssistantRuntime(
         val operation = result.operation ?: if (
             result.intent == Intent.QUESTION && reportQueryParser.parse(request.text) != null
         ) AssistantOperation.QUERY_PERIOD_REPORT else null
-        val restrictedOperation = operation in setOf(
+        val restrictedOperation = operation != null && operation in setOf(
             AssistantOperation.APP_TO_BACKGROUND,
             AssistantOperation.DENY_ORDER_MUTATION,
             AssistantOperation.DENY_BACKUP_OPERATION,
@@ -74,6 +74,8 @@ class AssistantRuntime(
                 NextStep.ASK_CLARIFICATION,
                 "More than one available skill matches the request."
             )
+            operation == AssistantOperation.QUERY_PERIOD_REPORT && match.skill != null ->
+                Decision(NextStep.PROPOSE_SKILL, "A registered read-only report skill is authorized.")
             else -> decisionPolicy.decide(result, matchingSkillAvailable = match.skill != null)
         }
         val message = when {
