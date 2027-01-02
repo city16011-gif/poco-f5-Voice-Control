@@ -723,6 +723,21 @@ class MainActivity : AppCompatActivity() {
                 drawerExpanded = true
                 renderCurrentTab()
             }
+            OverlayService.EXTRA_ACTION_OPEN_BIWEEKLY_SETTLEMENT_EDITOR -> {
+                currentTab = 1
+                renderCurrentTab()
+                showSettleBiweeklyDialog()
+            }
+            OverlayService.EXTRA_ACTION_EXPAND_ACTIVE_ORDERS -> {
+                currentTab = 0
+                activeOrdersExpanded = true
+                renderCurrentTab()
+            }
+            OverlayService.EXTRA_ACTION_COLLAPSE_ACTIVE_ORDERS -> {
+                currentTab = 0
+                activeOrdersExpanded = false
+                renderCurrentTab()
+            }
             OverlayService.EXTRA_ACTION_OPEN_SCREENSHOT_SWAP_MODE -> {
                 currentTab = 0
                 screenshotSwapModeEnabled = true
