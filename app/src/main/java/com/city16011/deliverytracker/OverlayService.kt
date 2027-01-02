@@ -1281,6 +1281,7 @@ class OverlayService : Service() {
                 val queryDate = voiceAssistantCore?.parseCompletedDate(utterance, System.currentTimeMillis()) ?: SimpleDateFormat("yyyy-MM-dd", Locale.TAIWAN)
                     .format(java.util.Date(System.currentTimeMillis() - 4L * 60L * 60L * 1000L))
                 val ordinal = voiceAssistantCore?.parseOrderOrdinal(utterance)
+                openMainActivity(2, completedDate = queryDate, completedOrdinal = ordinal)
                 if (ordinal != null) {
                     speakAiMessage(completedOrderReply(utterance, queryDate), continueConversation = true)
                 } else {
@@ -1424,7 +1425,9 @@ class OverlayService : Service() {
         showDiagnostic: Boolean = false,
         statsRange: String? = null,
         statsMonthOffset: Int? = null,
-        voiceAction: String? = null
+        voiceAction: String? = null,
+        completedDate: String? = null,
+        completedOrdinal: Int? = null
     ): Boolean {
         return runCatching {
             val intent = Intent(this, MainActivity::class.java).apply {
@@ -1438,6 +1441,8 @@ class OverlayService : Service() {
                 }
                 if (statsRange != null) putExtra(EXTRA_VOICE_STATS_RANGE, statsRange)
                 if (statsMonthOffset != null) putExtra(EXTRA_VOICE_STATS_MONTH_OFFSET, statsMonthOffset)
+                if (completedDate != null) putExtra(EXTRA_VOICE_COMPLETED_DATE, completedDate)
+                if (completedOrdinal != null) putExtra(EXTRA_VOICE_COMPLETED_ORDINAL, completedOrdinal)
                 if (voiceAction != null) putExtra(EXTRA_VOICE_ACTION, voiceAction)
                 if (showDiagnostic) putExtra(EXTRA_SHOW_DIAGNOSTIC, true)
             }
@@ -3190,6 +3195,8 @@ class OverlayService : Service() {
         const val EXTRA_VOICE_TARGET_TAB = "voice_target_tab"
         const val EXTRA_VOICE_STATS_RANGE = "voice_stats_range"
         const val EXTRA_VOICE_STATS_MONTH_OFFSET = "voice_stats_month_offset"
+        const val EXTRA_VOICE_COMPLETED_DATE = "voice_completed_date"
+        const val EXTRA_VOICE_COMPLETED_ORDINAL = "voice_completed_ordinal"
         const val EXTRA_VOICE_ACTION = "voice_action"
         const val EXTRA_ACTION_START_SCREENSHOT_MONITOR = "START_SCREENSHOT_MONITOR"
         const val EXTRA_ACTION_RELOAD_LATEST_SCREENSHOT = "RELOAD_LATEST_SCREENSHOT"
