@@ -27,6 +27,7 @@ internal class VoiceAssistantCore {
         register(
             SkillDescriptor(
                 id = "cash_write",
+                operations = setOf(com.city16011.localai.AssistantOperation.PREPARE_CASH_WRITE),
                 version = 1,
                 description = "填寫指定現金訂單金額",
                 requiredCapabilities = setOf("cash-write"),
@@ -39,6 +40,14 @@ internal class VoiceAssistantCore {
         register(
             SkillDescriptor(
                 id = "delivery_read_query",
+                operations = setOf(
+                    com.city16011.localai.AssistantOperation.QUERY_COMPLETED_ORDERS,
+                    com.city16011.localai.AssistantOperation.QUERY_TODAY_ORDERS,
+                    com.city16011.localai.AssistantOperation.QUERY_ACTIVE_ORDERS,
+                    com.city16011.localai.AssistantOperation.QUERY_CASH_STATS,
+                    com.city16011.localai.AssistantOperation.QUERY_TIRE_PRESSURE,
+                    com.city16011.localai.AssistantOperation.QUERY_PERIOD_REPORT
+                ),
                 version = 1,
                 description = "查詢訂單、統計、完成紀錄與胎壓資料",
                 requiredCapabilities = setOf("delivery-read-query"),
@@ -54,6 +63,16 @@ internal class VoiceAssistantCore {
         register(
             SkillDescriptor(
                 id = "app_navigation",
+                operations = setOf(
+                    com.city16011.localai.AssistantOperation.SHOW_HOME,
+                    com.city16011.localai.AssistantOperation.SHOW_REPORT,
+                    com.city16011.localai.AssistantOperation.SHOW_COMPLETED,
+                    com.city16011.localai.AssistantOperation.SHOW_SETTINGS,
+                    com.city16011.localai.AssistantOperation.SHOW_DIAGNOSTIC_REPORT,
+                    com.city16011.localai.AssistantOperation.SHOW_FLOATING_BALL,
+                    com.city16011.localai.AssistantOperation.HIDE_FLOATING_BALL,
+                    com.city16011.localai.AssistantOperation.APP_TO_FOREGROUND
+                ),
                 version = 1,
                 description = "切換外送助手頁面與懸浮球顯示",
                 requiredCapabilities = setOf("app-navigation"),
@@ -68,6 +87,14 @@ internal class VoiceAssistantCore {
         register(
             SkillDescriptor(
                 id = "app_home_controls",
+                operations = setOf(
+                    com.city16011.localai.AssistantOperation.RUN_SELF_DIAGNOSTIC,
+                    com.city16011.localai.AssistantOperation.START_SCREENSHOT_MONITOR,
+                    com.city16011.localai.AssistantOperation.RELOAD_LATEST_SCREENSHOT,
+                    com.city16011.localai.AssistantOperation.SET_DELIVERY_MODE,
+                    com.city16011.localai.AssistantOperation.SET_MANUAL_MODE,
+                    com.city16011.localai.AssistantOperation.OPEN_SCREENSHOT_SWAP_MODE
+                ),
                 version = 1,
                 description = "操作主頁模式與截圖工具入口",
                 requiredCapabilities = setOf("app-navigation", "delivery-monitoring"),
@@ -81,6 +108,12 @@ internal class VoiceAssistantCore {
         register(
             SkillDescriptor(
                 id = "app_settings_controls",
+                operations = setOf(
+                    com.city16011.localai.AssistantOperation.OPEN_LAW_CONFIG_EDITOR,
+                    com.city16011.localai.AssistantOperation.OPEN_TIRE_PRESSURE_EDITOR,
+                    com.city16011.localai.AssistantOperation.OPEN_TOTAL_INCOME_EDITOR,
+                    com.city16011.localai.AssistantOperation.OPEN_BIWEEKLY_DRAWER
+                ),
                 version = 1,
                 description = "開啟既有設定與統計編輯介面",
                 requiredCapabilities = setOf("app-navigation"),
@@ -249,15 +282,51 @@ internal class VoiceAssistantCore {
                         registry.matchForText(phrase, APP_GRANTED_CAPABILITIES, APP_GRANTED_PERMISSIONS)
                             .skill?.id != expectedId
                     }.keys
+                    val expectedOperations = mapOf(
+                        com.city16011.localai.AssistantOperation.PREPARE_CASH_WRITE to "cash_write",
+                        com.city16011.localai.AssistantOperation.QUERY_COMPLETED_ORDERS to "delivery_read_query",
+                        com.city16011.localai.AssistantOperation.QUERY_TODAY_ORDERS to "delivery_read_query",
+                        com.city16011.localai.AssistantOperation.QUERY_ACTIVE_ORDERS to "delivery_read_query",
+                        com.city16011.localai.AssistantOperation.QUERY_CASH_STATS to "delivery_read_query",
+                        com.city16011.localai.AssistantOperation.QUERY_TIRE_PRESSURE to "delivery_read_query",
+                        com.city16011.localai.AssistantOperation.QUERY_PERIOD_REPORT to "delivery_read_query",
+                        com.city16011.localai.AssistantOperation.SHOW_HOME to "app_navigation",
+                        com.city16011.localai.AssistantOperation.SHOW_REPORT to "app_navigation",
+                        com.city16011.localai.AssistantOperation.SHOW_COMPLETED to "app_navigation",
+                        com.city16011.localai.AssistantOperation.SHOW_SETTINGS to "app_navigation",
+                        com.city16011.localai.AssistantOperation.SHOW_DIAGNOSTIC_REPORT to "app_navigation",
+                        com.city16011.localai.AssistantOperation.SHOW_FLOATING_BALL to "app_navigation",
+                        com.city16011.localai.AssistantOperation.HIDE_FLOATING_BALL to "app_navigation",
+                        com.city16011.localai.AssistantOperation.APP_TO_FOREGROUND to "app_navigation",
+                        com.city16011.localai.AssistantOperation.RUN_SELF_DIAGNOSTIC to "app_home_controls",
+                        com.city16011.localai.AssistantOperation.START_SCREENSHOT_MONITOR to "app_home_controls",
+                        com.city16011.localai.AssistantOperation.RELOAD_LATEST_SCREENSHOT to "app_home_controls",
+                        com.city16011.localai.AssistantOperation.SET_DELIVERY_MODE to "app_home_controls",
+                        com.city16011.localai.AssistantOperation.SET_MANUAL_MODE to "app_home_controls",
+                        com.city16011.localai.AssistantOperation.OPEN_SCREENSHOT_SWAP_MODE to "app_home_controls",
+                        com.city16011.localai.AssistantOperation.OPEN_LAW_CONFIG_EDITOR to "app_settings_controls",
+                        com.city16011.localai.AssistantOperation.OPEN_TIRE_PRESSURE_EDITOR to "app_settings_controls",
+                        com.city16011.localai.AssistantOperation.OPEN_TOTAL_INCOME_EDITOR to "app_settings_controls",
+                        com.city16011.localai.AssistantOperation.OPEN_BIWEEKLY_DRAWER to "app_settings_controls"
+                    )
+                    val unmappedOperations = expectedOperations.filter { (operation, skillId) ->
+                        registry.matchForOperation(operation, APP_GRANTED_CAPABILITIES, APP_GRANTED_PERMISSIONS).skill?.id != skillId
+                    }.keys
+                    val restrictedOperationsUnavailable = listOf(
+                        com.city16011.localai.AssistantOperation.APP_TO_BACKGROUND,
+                        com.city16011.localai.AssistantOperation.DENY_ORDER_MUTATION,
+                        com.city16011.localai.AssistantOperation.DENY_BACKUP_OPERATION,
+                        com.city16011.localai.AssistantOperation.DENY_TIME_MUTATION
+                    ).all { operation -> registry.matchForOperation(operation, APP_GRANTED_CAPABILITIES, APP_GRANTED_PERMISSIONS).skill == null }
                     val restrictedBackupUnavailable = registry.matchForText(
                         "幫我備份", APP_GRANTED_CAPABILITIES, APP_GRANTED_PERMISSIONS
                     ).skill == null
-                    val passed = failed.isEmpty() && restrictedBackupUnavailable
+                    val passed = failed.isEmpty() && unmappedOperations.isEmpty() && restrictedOperationsUnavailable && restrictedBackupUnavailable
                     DiagnosticItem(
                         id = "local_ai_skill_registry",
                         status = if (passed) DiagnosticStatus.PASS else DiagnosticStatus.FAIL,
                         message = if (passed) "語音技能、能力與權限對應正常，限制操作未開放"
-                            else "技能接線失敗：" + failed.joinToString("、"),
+                            else "技能接線失敗：" + (failed + unmappedOperations.map { it.name }).joinToString("、"),
                         remediationHint = "檢查 SkillRegistry 觸發詞、能力與權限集合，避免技能重疊或越權。"
                     )
                 }
