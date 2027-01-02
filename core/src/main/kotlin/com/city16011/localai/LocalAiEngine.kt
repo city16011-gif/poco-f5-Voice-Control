@@ -248,6 +248,7 @@ class LocalAiEngine(
                 }
             }
         } while (changed)
+        if (NEGATION_PREFIXES.any(command::startsWith)) return null
         return when {
             OP_SHOW_REPORT.any(command::startsWith) -> AssistantOperation.SHOW_REPORT
             OP_SHOW_HOME.any(command::startsWith) -> AssistantOperation.SHOW_HOME
