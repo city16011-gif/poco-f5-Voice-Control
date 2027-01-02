@@ -341,7 +341,8 @@ class LocalAiEngine(
         )
         val RETURN_FROM_ACTIVITY_PHRASES = listOf("我回來了", "回來了", "忙完了", "跑完了", "我到家了")
         val POLITE_ACTION_PREFIXES = listOf(
-            "可不可以幫我", "可以幫我", "能不能幫我", "麻煩幫我", "請幫我", "幫我"
+            "可不可以幫我", "可以幫我", "能不能幫我", "麻煩幫我", "請幫我",
+            "幫我", "我想要", "我想", "我要"
         )
         val OP_SHOW_REPORT = listOf(
             "看報表", "看統計", "統計頁", "我要看報表", "我想看報表", "我想看一下報表", "給我看報表", "給我看一下報表",
