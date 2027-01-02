@@ -1302,7 +1302,7 @@ class OverlayService : Service() {
                 val periodQuery = voiceAssistantCore?.parsePeriodReportQuery(utterance, System.currentTimeMillis())
                 if (periodQuery != null) openStatsPeriod(periodQuery.period)
                 speakAiMessage(
-                    periodQuery?.let(::todayStatsReply)
+                    reportQuery?.let(::dateReportReply) ?: periodQuery?.let(::todayStatsReply)
                         ?: "我知道你要看統計，請告訴我要查今天、本週、上週、本月或上個月。",
                     continueConversation = true
                 )
@@ -1477,8 +1477,8 @@ class OverlayService : Service() {
         val amount = cashDetails?.amount
         val reportQuery = if (amount == null &&
             (semantic?.operation == null ||
-                semantic.operation == com.city16011.localai.AssistantOperation.QUERY_CASH_STATS) &&
-            semantic?.operation != com.city16011.localai.AssistantOperation.QUERY_PERIOD_REPORT
+                semantic.operation == com.city16011.localai.AssistantOperation.QUERY_CASH_STATS ||
+                semantic.operation == com.city16011.localai.AssistantOperation.QUERY_PERIOD_REPORT)
         ) {
             runCatching { voiceAssistantCore?.parseReportQuery(rawText, System.currentTimeMillis()) }.getOrNull()
         } else null
