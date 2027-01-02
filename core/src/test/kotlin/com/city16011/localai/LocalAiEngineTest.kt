@@ -168,6 +168,9 @@ class LocalAiEngineTest {
             AssistantOperation.DENY_BACKUP_OPERATION,
             engine.process("幫我備份").operation
         )
+        val casualBackupMention = engine.process("我昨天已經備份好了")
+        assertEquals(Intent.CHAT, casualBackupMention.intent)
+        assertNull(casualBackupMention.operation)
         assertEquals(
             AssistantOperation.DENY_TIME_MUTATION,
             engine.process("重設接單時間").operation
