@@ -296,6 +296,7 @@ class LocalAiEngine(
             AssistantOperation.APP_TO_FOREGROUND -> "開啟 APP"
             AssistantOperation.QUERY_COMPLETED_ORDERS -> "完成訂單查詢"
             AssistantOperation.QUERY_TODAY_ORDERS -> "今日全部訂單查詢"
+            AssistantOperation.QUERY_ACTIVE_ORDERS -> "進行中訂單查詢"
             AssistantOperation.QUERY_CASH_STATS -> "現金統計查詢"
             AssistantOperation.QUERY_TIRE_PRESSURE -> "胎壓查詢"
             AssistantOperation.PREPARE_CASH_WRITE -> "現金資料填寫"
@@ -359,6 +360,7 @@ class LocalAiEngine(
             OP_OPEN_TOTAL_INCOME_EDITOR.any(command::startsWith) -> AssistantOperation.OPEN_TOTAL_INCOME_EDITOR
             OP_OPEN_BIWEEKLY_DRAWER.any(command::startsWith) -> AssistantOperation.OPEN_BIWEEKLY_DRAWER
             OP_OPEN_SCREENSHOT_SWAP_MODE.any(command::startsWith) -> AssistantOperation.OPEN_SCREENSHOT_SWAP_MODE
+            isActiveOrdersQuery(command) -> AssistantOperation.QUERY_ACTIVE_ORDERS
             isTodayOrdersQuery(command) -> AssistantOperation.QUERY_TODAY_ORDERS
             (OP_QUERY_COMPLETED_ORDERS.any(command::contains) || isCompletedOrderQuery(command)) ->
                 AssistantOperation.QUERY_COMPLETED_ORDERS
@@ -375,6 +377,15 @@ class LocalAiEngine(
             isTimeMutationRequest(command) -> AssistantOperation.DENY_TIME_MUTATION
             else -> null
         }
+    }
+
+    private fun isActiveOrdersQuery(command: String): Boolean {
+        val asksActiveOrders = listOf(
+            "進行中訂單", "目前訂單", "現在訂單", "目前幾筆單", "現在幾筆單",
+            "還有幾筆單", "手上幾筆單", "正在跑的單", "正在處理的訂單"
+        ).any(command::contains)
+        if (!asksActiveOrders) return false
+        return listOf("看", "查", "目前", "現在", "幾筆", "有哪些", "明細", "訂單", "單").any(command::contains)
     }
 
     private fun isTodayOrdersQuery(command: String): Boolean {
