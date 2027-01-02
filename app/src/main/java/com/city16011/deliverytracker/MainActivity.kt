@@ -3113,7 +3113,16 @@ class MainActivity : AppCompatActivity() {
             }
         })
         box.addView(actionButton("重新執行全功能自檢") {
-            startService(Intent(this, OverlayService::class.java).setAction(OverlayService.ACTION_RUN_SELF_DIAGNOSTIC))
+            runCatching {
+                ContextCompat.startForegroundService(
+                    this,
+                    Intent(this, OverlayService::class.java)
+                        .setAction(OverlayService.ACTION_RUN_SELF_DIAGNOSTIC)
+                )
+            }.onFailure { error ->
+                Log.e("SelfDiagnostic", "Unable to start self-diagnostic service", error)
+                Toast.makeText(this, "自檢啟動失敗：SD01", Toast.LENGTH_LONG).show()
+            }
         }.apply {
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply {
                 topMargin = dp(4)
