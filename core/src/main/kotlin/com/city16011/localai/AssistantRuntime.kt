@@ -211,6 +211,11 @@ class AssistantRuntime(
         return engine.parseCompletedDate(text, nowEpochMs)
     }
 
+    fun parseCompletedOrderDetail(text: String): CompletedOrderDetail {
+        check(started) { "Assistant runtime is not ready." }
+        return engine.parseCompletedOrderDetail(text)
+    }
+
     fun parseOrderOrdinal(text: String): Int? {
         check(started) { "Assistant runtime is not ready." }
         return engine.parseOrderOrdinal(text)
