@@ -700,7 +700,27 @@ class MainActivity : AppCompatActivity() {
 
     /** Reuse the same native handlers as the on-screen controls; consume each action once. */
     private fun handleVoiceAction(sourceIntent: Intent) {
-        val action = sourceIntent.getStringExtra(OverlayService.EXTRA_VOICE_ACTION) ?: return
+        val completedDate = sourceIntent.getStringExtra(OverlayService.EXTRA_VOICE_COMPLETED_DATE)
+        var completedDateChanged = false
+        if (completedDate != null && Regex("""\d{4}-\d{2}-\d{2}""").matches(completedDate)) {
+            selectedCalendarDate = completedDate
+            currentTab = 2
+            val ordinal = sourceIntent.getIntExtra(OverlayService.EXTRA_VOICE_COMPLETED_ORDINAL, 0)
+            expandedCompletedOrderId = if (ordinal > 0) {
+                store.getCompletedOrdersByDate(completedDate).getOrNull(ordinal - 1)?.orderId.orEmpty()
+            } else ""
+            getSharedPreferences("voice_completed_selection", MODE_PRIVATE).edit()
+                .putString("date", selectedCalendarDate)
+                .apply()
+            completedDateChanged = true
+        }
+        sourceIntent.removeExtra(OverlayService.EXTRA_VOICE_COMPLETED_DATE)
+        sourceIntent.removeExtra(OverlayService.EXTRA_VOICE_COMPLETED_ORDINAL)
+        val action = sourceIntent.getStringExtra(OverlayService.EXTRA_VOICE_ACTION)
+        if (action == null) {
+            if (completedDateChanged) renderCurrentTab()
+            return
+        }
         sourceIntent.removeExtra(OverlayService.EXTRA_VOICE_ACTION)
         when (action) {
             OverlayService.EXTRA_ACTION_START_SCREENSHOT_MONITOR -> requestScreenshotMonitorPermission()
@@ -745,6 +765,7 @@ class MainActivity : AppCompatActivity() {
                 renderCurrentTab()
             }
         }
+        if (completedDateChanged) renderCurrentTab()
     }
 
     private fun showLatestDiagnosticReport() {
