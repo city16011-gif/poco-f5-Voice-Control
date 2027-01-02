@@ -1157,7 +1157,8 @@ class OverlayService : Service() {
         val amount = extractVoiceAmount(text)
         val rangePeriodQuery = listOf("本週", "本周", "上週", "上周", "本月", "雙週", "雙周", "兩週", "兩周").any(text::contains)
         val reportQuery = if (amount == null &&
-            semantic?.operation != com.city16011.localai.AssistantOperation.QUERY_COMPLETED_ORDERS &&
+            (semantic?.operation == null ||
+                semantic.operation == com.city16011.localai.AssistantOperation.QUERY_CASH_STATS) &&
             !rangePeriodQuery
         ) {
             runCatching { voiceAssistantCore?.parseReportQuery(rawText, System.currentTimeMillis()) }.getOrNull()
