@@ -10,7 +10,6 @@ import com.city16011.localai.DiagnosticStatus
 import com.city16011.localai.InputSource
 import com.city16011.localai.LocalAiEngine
 import com.city16011.localai.ParsedReportQuery
-import com.city16011.localai.ReportQueryParser
 import com.city16011.localai.SkillDescriptor
 import com.city16011.localai.SkillRegistry
 import com.city16011.localai.StartupDiagnostics
@@ -23,7 +22,6 @@ import java.util.UUID
  */
 internal class VoiceAssistantCore {
     private val sessionId = "delivery-voice-session"
-    private val reportQueryParser = ReportQueryParser()
     private val registry = SkillRegistry().apply {
         register(
             SkillDescriptor(
@@ -72,7 +70,7 @@ internal class VoiceAssistantCore {
 
     /** New core extracts report intent/date; APP host performs read-only data access. */
     fun parseReportQuery(text: String, nowEpochMs: Long): ParsedReportQuery? =
-        reportQueryParser.parse(text, nowEpochMs)
+        runtime.parseReportQuery(text, nowEpochMs)
 
     fun prepareCashWrite(orderId: String, ordinal: Int, amount: Double, nowEpochMs: Long): Boolean {
         val target = cashTarget(orderId, ordinal, amount)
@@ -126,7 +124,6 @@ internal class VoiceAssistantCore {
 
     fun stop() {
         cancelPendingCashWrite()
-        reportQueryParser.clearContext()
         runtime.stop()
     }
 
