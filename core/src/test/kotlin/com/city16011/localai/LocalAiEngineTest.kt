@@ -8,6 +8,46 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class LocalAiEngineTest {
+
+    @Test
+    fun operationSkillMappingRequiresItsDeclaredCapabilitiesAndPermissions() {
+        val registry = SkillRegistry()
+        val operation = AssistantOperation.QUERY_ACTIVE_ORDERS
+        registry.register(
+            SkillDescriptor(
+                id = "delivery_read_query",
+                version = 1,
+                description = "查詢訂單資料",
+                requiredCapabilities = setOf("delivery-read-query"),
+                requiredPermissions = setOf("app-data-read"),
+                operations = setOf(operation)
+            )
+        )
+
+        assertEquals(
+            "delivery_read_query",
+            registry.matchForOperation(
+                operation,
+                setOf("delivery-read-query"),
+                setOf("app-data-read")
+            ).skill?.id
+        )
+        assertNull(
+            registry.matchForOperation(
+                operation,
+                setOf("delivery-read-query"),
+                emptySet()
+            ).skill
+        )
+        assertNull(
+            registry.matchForOperation(
+                operation,
+                emptySet(),
+                setOf("app-data-read")
+            ).skill
+        )
+    }
+
     @Test
     fun recognizesStatsPageNavigationPhrases() {
         val engine = LocalAiEngine()
