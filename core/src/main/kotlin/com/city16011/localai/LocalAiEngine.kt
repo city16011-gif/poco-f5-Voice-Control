@@ -478,10 +478,18 @@ class LocalAiEngine(
         ).any(command::contains)
 
     private fun isBackupOperationRequest(command: String): Boolean {
-        if (!command.contains("備份") || command.contains("還原")) return false
+        val restoreRequest =
+            listOf("還原", "恢復", "復原").any(command::startsWith) ||
+                (command.contains("備份") && command.contains("還原")) ||
+                (command.contains("合併") && command.contains("備份"))
+        if (restoreRequest) return true
+        if (!command.contains("備份")) return false
         return command == "備份" ||
-            listOf("備份", "資料備份", "所有資料備份", "執行備份", "建立備份", "做備份", "進行備份", "開始備份")
-                .any(command::startsWith)
+            listOf(
+                "備份", "資料備份", "所有資料備份", "執行備份", "建立備份",
+                "做備份", "進行備份", "開始備份", "自動備份",
+                "關閉自動備份", "啟用自動備份", "設定自動備份"
+            ).any(command::startsWith)
     }
 
     private fun isTimeMutationRequest(command: String): Boolean =
