@@ -191,7 +191,7 @@ class LocalAiEngineTest {
             engine.process("看今天所有訂單").operation
         )
         assertEquals(
-            AssistantOperation.QUERY_TODAY_ORDERS,
+            AssistantOperation.QUERY_ORDER_DETAILS,
             engine.process("看每一筆訂單的明細").operation
         )
         val activeOrders = engine.process("查看目前進行中訂單")
@@ -200,6 +200,23 @@ class LocalAiEngineTest {
         val casual = engine.process("我今天先去跑幾個小時")
         assertEquals(Intent.CHAT, casual.intent)
         assertNull(casual.operation)
+    }
+
+    @Test
+    fun orderDetailsSupportSpecificFieldsAndContextualFollowUps() {
+        val engine = LocalAiEngine()
+        assertEquals(AssistantOperation.QUERY_ORDER_DETAILS, engine.process("看第2筆訂單金額").operation)
+        assertEquals(AssistantOperation.QUERY_ORDER_DETAILS, engine.process("那公里").operation)
+        assertEquals(AssistantOperation.QUERY_ORDER_DETAILS, engine.process("看每筆訂單的現金").operation)
+        assertEquals(AssistantOperation.QUERY_TODAY_ORDERS, engine.process("看今天所有訂單").operation)
+
+        assertEquals(OrderDetailField.FARE, engine.parseOrderDetailField("第2筆金額"))
+        assertEquals(OrderDetailField.DISTANCE, engine.parseOrderDetailField("每筆訂單公里"))
+        assertEquals(OrderDetailField.MINUTES, engine.parseOrderDetailField("那分鐘"))
+        assertEquals(OrderDetailField.CASH, engine.parseOrderDetailField("訂單現金"))
+        assertEquals(OrderDetailField.BONUS, engine.parseOrderDetailField("這筆加成"))
+        assertEquals(OrderDetailField.LAW_DIFF, engine.parseOrderDetailField("專法差額"))
+        assertNull(engine.parseOrderDetailField("看每一筆訂單的明細"))
     }
 
     @Test
@@ -240,7 +257,7 @@ class LocalAiEngineTest {
             "看本週完成幾單" to AssistantOperation.QUERY_PERIOD_REPORT,
             "看上週現金收入" to AssistantOperation.QUERY_PERIOD_REPORT,
             "看本週工時" to AssistantOperation.QUERY_PERIOD_REPORT,
-            "看每一筆訂單的明細" to AssistantOperation.QUERY_TODAY_ORDERS
+            "看每一筆訂單的明細" to AssistantOperation.QUERY_ORDER_DETAILS
         )
         expected.forEach { (phrase, operation) ->
             assertEquals(operation, engine.process(phrase).operation, phrase)
