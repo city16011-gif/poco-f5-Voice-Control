@@ -822,7 +822,7 @@ class OverlayService : Service() {
 
     private fun completedOrderReply(question: String, dateOverride: String? = null): String {
         val prefs = getSharedPreferences("voice_completed_selection", MODE_PRIVATE)
-        val date = dateOverride ?: parseCompletedDate(question) ?: prefs.getString("date", null) ?: SimpleDateFormat(
+        val date = dateOverride ?: voiceAssistantCore?.parseCompletedDate(question, System.currentTimeMillis()) ?: prefs.getString("date", null) ?: SimpleDateFormat(
             "yyyy-MM-dd", Locale.TAIWAN
         ).format(java.util.Date(System.currentTimeMillis() - 4L * 60L * 60L * 1000L))
         val dayOrders = store.getCompletedOrdersByDate(date)
@@ -859,37 +859,6 @@ class OverlayService : Service() {
         }
     }
 
-    private fun parseCompletedDate(question: String): String? {
-        val uberToday = SimpleDateFormat("yyyy-MM-dd", Locale.TAIWAN)
-            .format(java.util.Date(System.currentTimeMillis() - 4L * 60L * 60L * 1000L))
-        if (question.contains("今天") || question.contains("今日")) return uberToday
-        if (question.contains("昨天") || question.contains("昨日")) {
-            val calendar = Calendar.getInstance(Locale.TAIWAN)
-            calendar.timeInMillis = System.currentTimeMillis() - 4L * 60L * 60L * 1000L
-            calendar.add(Calendar.DAY_OF_YEAR, -1)
-            return SimpleDateFormat("yyyy-MM-dd", Locale.TAIWAN).format(calendar.time)
-        }
-        val match = Regex("""(?:(\d{4})[年/-])?(\d{1,2})[月/-](\d{1,2})(?:日|號|号)?""").find(question) ?: return null
-        val yearText = match.groupValues[1]
-        val month = match.groupValues[2].toIntOrNull() ?: return null
-        val day = match.groupValues[3].toIntOrNull() ?: return null
-        if (month !in 1..12 || day !in 1..31) return null
-        val calendar = Calendar.getInstance(Locale.TAIWAN)
-        var year = yearText.toIntOrNull() ?: calendar.get(Calendar.YEAR)
-        calendar.clear()
-        calendar.setLenient(false)
-        return runCatching {
-            calendar.set(year, month - 1, day, 4, 0, 0)
-            calendar.timeInMillis
-            if (yearText.isBlank() && calendar.timeInMillis > System.currentTimeMillis()) {
-                year -= 1
-                calendar.set(year, month - 1, day, 4, 0, 0)
-                calendar.timeInMillis
-            }
-            SimpleDateFormat("yyyy-MM-dd", Locale.TAIWAN).format(calendar.time)
-        }.getOrNull()
-    }
-
     private fun completedDateSummaryReply(date: String): String {
         val orders = store.getCompletedOrdersByDate(date)
         pendingCompletedDate = if (orders.isEmpty()) null else date
@@ -919,7 +888,7 @@ class OverlayService : Service() {
                 return true
             }
             com.city16011.localai.AssistantOperation.QUERY_COMPLETED_ORDERS -> {
-                val queryDate = parseCompletedDate(utterance) ?: SimpleDateFormat("yyyy-MM-dd", Locale.TAIWAN)
+                val queryDate = voiceAssistantCore?.parseCompletedDate(utterance, System.currentTimeMillis()) ?: SimpleDateFormat("yyyy-MM-dd", Locale.TAIWAN)
                     .format(java.util.Date(System.currentTimeMillis() - 4L * 60L * 60L * 1000L))
                 val ordinal = voiceAssistantCore?.parseOrderOrdinal(utterance)
                 if (ordinal != null) {
