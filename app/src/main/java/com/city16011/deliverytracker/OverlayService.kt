@@ -606,47 +606,6 @@ class OverlayService : Service() {
         voiceAssistantCore?.cancelPendingCashWrite()
     }
 
-    private fun parseChineseNumber(value: String): Long? {
-        val digits = mapOf('零' to 0L, '〇' to 0L, '一' to 1L, '二' to 2L, '兩' to 2L, '三' to 3L, '四' to 4L, '五' to 5L, '六' to 6L, '七' to 7L, '八' to 8L, '九' to 9L)
-        if (value.isBlank()) return null
-        if (value.all { it in digits }) return value.fold(0L) { acc, ch -> acc * 10L + (digits[ch] ?: 0L) }
-        var total = 0L
-        var section = 0L
-        var number = 0L
-        for (ch in value) {
-            val digit = digits[ch]
-            if (digit != null) number = digit
-            else {
-                val unit = when (ch) { '十' -> 10L; '百' -> 100L; '千' -> 1000L; '萬', '万' -> 10000L; else -> return null }
-                if (unit == 10000L) {
-                    section = (section + number) * unit
-                    total += section
-                    section = 0L
-                    number = 0L
-                } else {
-                    section += (if (number == 0L) 1L else number) * unit
-                    number = 0L
-                }
-            }
-        }
-        return total + section + number
-    }
-
-    private fun extractVoiceAmount(text: String): Double? {
-        val amountText = text
-            .replace(Regex("""(?:[0-9]{4}[年/-])?[0-9]{1,2}[月/-][0-9]{1,2}(?:日|號|号)?"""), "")
-            .replace(Regex("""第[一二兩三四五六七八九十0-9]+筆"""), "")
-        val numeric = Regex("""(?<!\d)\d{1,6}(?:\.\d{1,2})?(?!\d)""").find(amountText)?.value
-        if (numeric != null) return numeric.toDoubleOrNull()
-        val chinese = Regex("""[零〇一二兩三四五六七八九十百千萬万]+""").find(amountText)?.value ?: return null
-        return parseChineseNumber(chinese)?.toDouble()
-    }
-
-    private fun extractCashOrdinal(text: String): Int? {
-        val raw = Regex("""第([一二兩三四五六七八九十\d]+)筆""").find(text)?.groupValues?.getOrNull(1) ?: return null
-        return raw.toIntOrNull() ?: parseChineseNumber(raw)?.toInt()
-    }
-
     private fun formatMoney(value: Double): String = String.format(Locale.TAIWAN, "%.0f", value)
 
     /** Read-only daily report adapter. Date keys follow OrderStore's 04:00 Uber-day rule. */
@@ -869,7 +828,7 @@ class OverlayService : Service() {
         val dayOrders = store.getCompletedOrdersByDate(date)
         if (dayOrders.isEmpty()) return "這天還沒有完成的訂單耶。"
 
-        val ordinal = extractCashOrdinal(question)
+        val ordinal = voiceAssistantCore?.parseOrderOrdinal(question)
         val selectedId = prefs.getString("order_id", "").orEmpty()
         val selectedIndex = dayOrders.indexOfFirst { it.orderId == selectedId }
         val index = when {
@@ -962,7 +921,7 @@ class OverlayService : Service() {
             com.city16011.localai.AssistantOperation.QUERY_COMPLETED_ORDERS -> {
                 val queryDate = parseCompletedDate(utterance) ?: SimpleDateFormat("yyyy-MM-dd", Locale.TAIWAN)
                     .format(java.util.Date(System.currentTimeMillis() - 4L * 60L * 60L * 1000L))
-                val ordinal = extractCashOrdinal(utterance)
+                val ordinal = voiceAssistantCore?.parseOrderOrdinal(utterance)
                 if (ordinal != null) {
                     speakAiMessage(completedOrderReply(utterance, queryDate), continueConversation = true)
                 } else {
@@ -1115,7 +1074,8 @@ class OverlayService : Service() {
             return
         }
         // The new core selects the APP operation; existing host APIs perform the navigation.
-        val amount = extractVoiceAmount(text)
+        val cashDetails = runCatching { voiceAssistantCore?.parseCashWriteRequest(rawText) }.getOrNull()
+        val amount = cashDetails?.amount
         val rangePeriodQuery = listOf("本週", "本周", "上週", "上周", "本月", "雙週", "雙周", "兩週", "兩周").any(text::contains)
         val reportQuery = if (amount == null &&
             (semantic?.operation == null ||
@@ -1130,7 +1090,7 @@ class OverlayService : Service() {
             return
         }
 
-        val completedOrdinal = extractCashOrdinal(text)
+        val completedOrdinal = voiceAssistantCore?.parseOrderOrdinal(text)
         val waitingCompletedDate = pendingCompletedDate?.takeIf {
             System.currentTimeMillis() - pendingCompletedDateAtMs <= 30_000L
         }
