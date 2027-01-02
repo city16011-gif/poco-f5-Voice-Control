@@ -240,6 +240,9 @@ internal class VoiceAssistantCore {
                         "收起懸浮球" to com.city16011.localai.AssistantOperation.HIDE_FLOATING_BALL,
                         "打開外送助手" to com.city16011.localai.AssistantOperation.APP_TO_FOREGROUND,
                         "查看自檢結果" to com.city16011.localai.AssistantOperation.SHOW_DIAGNOSTIC_REPORT,
+                        "展開進行中訂單" to com.city16011.localai.AssistantOperation.EXPAND_ACTIVE_ORDERS,
+                        "收起進行中訂單" to com.city16011.localai.AssistantOperation.COLLAPSE_ACTIVE_ORDERS,
+                        "新增雙週結算" to com.city16011.localai.AssistantOperation.OPEN_BIWEEKLY_SETTLEMENT_EDITOR,
                         "開始監聽截圖" to com.city16011.localai.AssistantOperation.START_SCREENSHOT_MONITOR,
                         "重新讀取截圖" to com.city16011.localai.AssistantOperation.RELOAD_LATEST_SCREENSHOT,
                         "切到外送模式" to com.city16011.localai.AssistantOperation.SET_DELIVERY_MODE,
@@ -299,6 +302,8 @@ internal class VoiceAssistantCore {
                         com.city16011.localai.AssistantOperation.SHOW_SETTINGS to "app_navigation",
                         com.city16011.localai.AssistantOperation.EXPAND_ACTIVE_ORDERS to "app_navigation",
                         com.city16011.localai.AssistantOperation.COLLAPSE_ACTIVE_ORDERS to "app_navigation",
+                        com.city16011.localai.AssistantOperation.EXPAND_ACTIVE_ORDERS to "app_navigation",
+                        com.city16011.localai.AssistantOperation.COLLAPSE_ACTIVE_ORDERS to "app_navigation",
                         com.city16011.localai.AssistantOperation.SHOW_DIAGNOSTIC_REPORT to "app_navigation",
                         com.city16011.localai.AssistantOperation.SHOW_FLOATING_BALL to "app_navigation",
                         com.city16011.localai.AssistantOperation.HIDE_FLOATING_BALL to "app_navigation",
@@ -313,6 +318,7 @@ internal class VoiceAssistantCore {
                         com.city16011.localai.AssistantOperation.OPEN_TIRE_PRESSURE_EDITOR to "app_settings_controls",
                         com.city16011.localai.AssistantOperation.OPEN_TOTAL_INCOME_EDITOR to "app_settings_controls",
                         com.city16011.localai.AssistantOperation.OPEN_BIWEEKLY_DRAWER to "app_settings_controls",
+                        com.city16011.localai.AssistantOperation.OPEN_BIWEEKLY_SETTLEMENT_EDITOR to "app_settings_controls",
                         com.city16011.localai.AssistantOperation.OPEN_BIWEEKLY_SETTLEMENT_EDITOR to "app_settings_controls"
                     )
                     val unmappedOperations = expectedOperations.filter { (operation, skillId) ->
