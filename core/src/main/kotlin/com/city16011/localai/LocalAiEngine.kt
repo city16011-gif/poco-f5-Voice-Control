@@ -285,6 +285,7 @@ class LocalAiEngine(
 
     private fun operationLabel(operation: AssistantOperation): String =
         when (operation) {
+            AssistantOperation.RUN_SELF_DIAGNOSTIC -> "全系統自檢"
             AssistantOperation.SHOW_REPORT -> "報表"
             AssistantOperation.SHOW_HOME -> "主頁"
             AssistantOperation.SHOW_COMPLETED -> "完成單"
