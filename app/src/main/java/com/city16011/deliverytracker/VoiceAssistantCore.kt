@@ -122,8 +122,16 @@ internal class VoiceAssistantCore {
 
     fun parseCompletedDate(text: String, nowEpochMs: Long): String? = runtime.parseCompletedDate(text, nowEpochMs)
 
-    fun observeOcrOrder(orderId: String, hasCashPayment: Boolean, cashCollected: Double): String? =
-        runtime.observeOcrOrder(orderId, hasCashPayment, cashCollected)
+    fun observeOcrOrder(
+        orderId: String,
+        hasCashPayment: Boolean,
+        cashCollected: Double,
+        fare: Double,
+        distanceKm: Double,
+        ocrMinutes: Double?
+    ): String? = runtime.observeOcrOrder(
+        orderId, hasCashPayment, cashCollected, fare, distanceKm, ocrMinutes
+    )
 
     fun rememberCompletedDate(date: String, nowEpochMs: Long) = runtime.rememberCompletedDate(date, nowEpochMs)
 
