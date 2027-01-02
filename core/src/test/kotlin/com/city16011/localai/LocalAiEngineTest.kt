@@ -45,6 +45,7 @@ class LocalAiEngineTest {
         assertEquals(AssistantOperation.OPEN_TIRE_PRESSURE_EDITOR, engine.process("設定前後輪胎壓").operation)
         assertEquals(AssistantOperation.OPEN_TOTAL_INCOME_EDITOR, engine.process("修改總收入").operation)
         assertEquals(AssistantOperation.OPEN_BIWEEKLY_DRAWER, engine.process("查看雙週結算").operation)
+        assertEquals(AssistantOperation.OPEN_SCREENSHOT_SWAP_MODE, engine.process("互換夾疊截圖").operation)
         assertNull(engine.process("不要切換手動模式").operation)
     }
 
