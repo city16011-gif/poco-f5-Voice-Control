@@ -28,6 +28,8 @@ internal object StartupSelfCheck {
     private const val KEY_OVERLAY_HEARTBEAT = "overlay_service_heartbeat_ms"
     private const val KEY_OVERLAY_ATTACHED = "overlay_service_attached"
     private const val KEY_VOICE_GESTURE_READY = "voice_ball_gesture_ready"
+    internal const val KEY_CORE_READY = "local_ai_core_ready"
+    internal const val KEY_CORE_CHECKED_AT = "local_ai_core_checked_at_ms"
     private const val HEALTHY_WINDOW_MS = 45_000L
 
     data class Snapshot(
@@ -135,6 +137,14 @@ internal object StartupSelfCheck {
                 val overlayHealthy =
                     prefs.getBoolean(KEY_OVERLAY_ATTACHED, false) &&
                         checkTime - prefs.getLong(KEY_OVERLAY_HEARTBEAT, 0L) < 8_000L
+                if (overlayPermission) {
+                    val coreCheckedRecently =
+                        checkTime - prefs.getLong(KEY_CORE_CHECKED_AT, 0L) < 30_000L
+                    val coreReady = prefs.getBoolean(KEY_CORE_READY, false)
+                    if (!coreCheckedRecently || !coreReady) {
+                        problems += "A01 新核心啟動自檢未通過"
+                    }
+                }
                 if (overlayPermission && !overlayHealthy) {
                     problems += "V02 懸浮球服務沒有正常回報狀態"
                 } else if (overlayHealthy && !overlayWasHealthy) {
