@@ -34,6 +34,7 @@ enum class AssistantOperation {
 }
 
 data class ParsedCashWriteRequest(val ordinal: Int?, val amount: Double?)
+data class CompletedOrderFollowUp(val date: String, val ordinal: Int)
 
 data class AssistantResponse(
     val intent: Intent,
