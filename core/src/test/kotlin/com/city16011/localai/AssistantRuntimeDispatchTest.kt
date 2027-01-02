@@ -69,7 +69,7 @@ class AssistantRuntimeDispatchTest {
         val returning = engine.process("我回來了")
         assertEquals("回來啦，辛苦了。今天跑得還順嗎？", returning.reply)
 
-        val agreement = engine.process("對啊")
+        val agreement = engine.process("嗯對啊")
         assertTrue(agreement.reply.contains("我回來了"))
     }
 }
