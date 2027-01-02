@@ -247,8 +247,13 @@ class OverlayService : Service() {
                 val orderId = intent.getStringExtra(EXTRA_OCR_ORDER_ID).orEmpty()
                 val hasCash = intent.getBooleanExtra(EXTRA_OCR_HAS_CASH, false)
                 val cashCollected = intent.getDoubleExtra(EXTRA_OCR_CASH_COLLECTED, 0.0)
+                val fare = intent.getDoubleExtra(EXTRA_OCR_FARE, 0.0)
+                val distanceKm = intent.getDoubleExtra(EXTRA_OCR_DISTANCE_KM, 0.0)
+                val ocrMinutes = if (intent.hasExtra(EXTRA_OCR_MINUTES)) {
+                    intent.getDoubleExtra(EXTRA_OCR_MINUTES, 0.0)
+                } else null
                 val reminder = runCatching {
-                    voiceAssistantCore?.observeOcrOrder(orderId, hasCash, cashCollected)
+                    voiceAssistantCore?.observeOcrOrder(orderId, hasCash, cashCollected, fare, distanceKm, ocrMinutes)
                 }.getOrNull()
                 if (!reminder.isNullOrBlank()) speakAiMessage(reminder)
             }
@@ -2720,6 +2725,9 @@ class OverlayService : Service() {
         const val EXTRA_OCR_ORDER_ID = "ocr_order_id"
         const val EXTRA_OCR_HAS_CASH = "ocr_has_cash"
         const val EXTRA_OCR_CASH_COLLECTED = "ocr_cash_collected"
+        const val EXTRA_OCR_FARE = "ocr_fare"
+        const val EXTRA_OCR_DISTANCE_KM = "ocr_distance_km"
+        const val EXTRA_OCR_MINUTES = "ocr_minutes"
         const val ACTION_AI_SPEAK = "com.city16011.deliverytracker.action.AI_SPEAK"
         const val ACTION_POST_UPDATE_CHECK = "com.city16011.deliverytracker.action.POST_UPDATE_CHECK"
         const val EXTRA_AI_SPEAK_TEXT = "ai_speak_text"
