@@ -148,6 +148,16 @@ class AssistantRuntime(
         return reportQueryParser.parse(text, nowEpochMs)
     }
 
+    fun parseCashWriteRequest(text: String): ParsedCashWriteRequest {
+        check(started) { "Assistant runtime is not ready." }
+        return engine.parseCashWriteRequest(text)
+    }
+
+    fun parseOrderOrdinal(text: String): Int? {
+        check(started) { "Assistant runtime is not ready." }
+        return engine.parseOrderOrdinal(text)
+    }
+
     fun recentTurns(): List<String> = conversationState.recentTurns()
 
     fun currentTopic(): String? = conversationState.currentTopic()
