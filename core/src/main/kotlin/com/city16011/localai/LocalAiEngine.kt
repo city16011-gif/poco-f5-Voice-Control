@@ -479,7 +479,7 @@ class LocalAiEngine(
     }
 
     private fun isOrderDetailsQuery(command: String): Boolean {
-        val hasOrdinal = Regex("""第[一二兩三四五六七八九十\\d]+筆""").containsMatchIn(command)
+        val hasOrdinal = Regex("""第[一二兩三四五六七八九十\d]+筆""").containsMatchIn(command)
         val hasOrderReference = hasOrdinal || listOf(
             "訂單", "每筆", "每一筆", "這筆", "那筆", "上一筆", "所有單", "全部單"
         ).any(command::contains)
