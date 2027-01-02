@@ -1251,6 +1251,15 @@ class OverlayService : Service() {
                 runFullSelfDiagnostic(openPage = true)
                 return true
             }
+            com.city16011.localai.AssistantOperation.SHOW_DIAGNOSTIC_REPORT -> {
+                val opened = openMainActivity(3, showDiagnostic = true)
+                speakAiMessage(
+                    if (opened) "好，幫你打開最近一次的自檢結果。"
+                    else "目前無法開啟自檢結果。",
+                    continueConversation = true
+                )
+                return true
+            }
             com.city16011.localai.AssistantOperation.QUERY_TODAY_ORDERS -> {
                 speakAiMessage(todayAllOrdersReply(), continueConversation = true)
                 return true
