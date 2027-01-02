@@ -1156,6 +1156,42 @@ class OverlayService : Service() {
         reportQuery: com.city16011.localai.ParsedReportQuery?
     ): Boolean {
         when (operation) {
+            com.city16011.localai.AssistantOperation.START_SCREENSHOT_MONITOR -> {
+                val opened = openMainActivity(0, voiceAction = EXTRA_ACTION_START_SCREENSHOT_MONITOR)
+                speakAiMessage(
+                    if (opened) "好，已開啟截圖監聽功能；如果手機要求權限，請在畫面上允許。"
+                    else "目前無法開啟截圖監聽功能。",
+                    continueConversation = true
+                )
+                return true
+            }
+            com.city16011.localai.AssistantOperation.RELOAD_LATEST_SCREENSHOT -> {
+                val opened = openMainActivity(0, voiceAction = EXTRA_ACTION_RELOAD_LATEST_SCREENSHOT)
+                speakAiMessage(
+                    if (opened) "好，已呼叫重載最新截圖。"
+                    else "目前無法開啟重載截圖功能。",
+                    continueConversation = true
+                )
+                return true
+            }
+            com.city16011.localai.AssistantOperation.SET_DELIVERY_MODE -> {
+                val opened = openMainActivity(0, voiceAction = EXTRA_ACTION_SET_DELIVERY_MODE)
+                speakAiMessage(
+                    if (opened) "好，切換到外送模式。"
+                    else "目前無法切換外送模式。",
+                    continueConversation = true
+                )
+                return true
+            }
+            com.city16011.localai.AssistantOperation.SET_MANUAL_MODE -> {
+                val opened = openMainActivity(0, voiceAction = EXTRA_ACTION_SET_MANUAL_MODE)
+                speakAiMessage(
+                    if (opened) "好，切換到手動模式。"
+                    else "目前無法切換手動模式。",
+                    continueConversation = true
+                )
+                return true
+            }
             com.city16011.localai.AssistantOperation.RUN_SELF_DIAGNOSTIC -> {
                 runFullSelfDiagnostic(openPage = true)
                 return true
@@ -1299,7 +1335,8 @@ class OverlayService : Service() {
         targetTab: Int?,
         showDiagnostic: Boolean = false,
         statsRange: String? = null,
-        statsMonthOffset: Int? = null
+        statsMonthOffset: Int? = null,
+        voiceAction: String? = null
     ): Boolean {
         return runCatching {
             val intent = Intent(this, MainActivity::class.java).apply {
@@ -1313,6 +1350,7 @@ class OverlayService : Service() {
                 }
                 if (statsRange != null) putExtra(EXTRA_VOICE_STATS_RANGE, statsRange)
                 if (statsMonthOffset != null) putExtra(EXTRA_VOICE_STATS_MONTH_OFFSET, statsMonthOffset)
+                if (voiceAction != null) putExtra(EXTRA_VOICE_ACTION, voiceAction)
                 if (showDiagnostic) putExtra(EXTRA_SHOW_DIAGNOSTIC, true)
             }
             startActivity(intent)
@@ -3057,6 +3095,11 @@ class OverlayService : Service() {
         const val EXTRA_VOICE_TARGET_TAB = "voice_target_tab"
         const val EXTRA_VOICE_STATS_RANGE = "voice_stats_range"
         const val EXTRA_VOICE_STATS_MONTH_OFFSET = "voice_stats_month_offset"
+        const val EXTRA_VOICE_ACTION = "voice_action"
+        const val EXTRA_ACTION_START_SCREENSHOT_MONITOR = "START_SCREENSHOT_MONITOR"
+        const val EXTRA_ACTION_RELOAD_LATEST_SCREENSHOT = "RELOAD_LATEST_SCREENSHOT"
+        const val EXTRA_ACTION_SET_DELIVERY_MODE = "SET_DELIVERY_MODE"
+        const val EXTRA_ACTION_SET_MANUAL_MODE = "SET_MANUAL_MODE"
         const val EXTRA_SHOW_DIAGNOSTIC = "show_self_diagnostic"
         const val ACTION_RUN_SELF_DIAGNOSTIC = "com.city16011.deliverytracker.action.RUN_SELF_DIAGNOSTIC"
         private const val AI_GUARD_PREFS = "ai_background_guard"
