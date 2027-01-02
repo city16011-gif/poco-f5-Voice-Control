@@ -12,6 +12,7 @@ import com.city16011.localai.LocalAiEngine
 import com.city16011.localai.ParsedReportQuery
 import com.city16011.localai.SkillDescriptor
 import com.city16011.localai.SkillRegistry
+import com.city16011.localai.ReportQueryParser
 import com.city16011.localai.StartupDiagnostics
 import java.util.UUID
 
@@ -42,10 +43,32 @@ internal class VoiceAssistantCore {
         diagnostics = StartupDiagnostics(
             listOf(
                 DiagnosticCheck {
+                    val probe = LocalAiEngine(maxContext = 2)
+                    val result = probe.process("你好")
                     DiagnosticItem(
-                        id = "local_ai_engine",
-                        status = DiagnosticStatus.PASS,
-                        message = "本地語意核心已載入"
+                        id = "local_ai_conversation",
+                        status = if (result.intent == com.city16011.localai.Intent.GREETING) DiagnosticStatus.PASS else DiagnosticStatus.FAIL,
+                        message = if (result.intent == com.city16011.localai.Intent.GREETING) "本地對話辨識正常" else "本地對話辨識測試未通過",
+                        remediationHint = "檢查 LocalAiEngine 初始化與語意分類。"
+                    )
+                },
+                DiagnosticCheck {
+                    val probe = LocalAiEngine(maxContext = 2)
+                    val result = probe.process("看完成頁")
+                    DiagnosticItem(
+                        id = "local_ai_navigation",
+                        status = if (result.operation == com.city16011.localai.AssistantOperation.SHOW_COMPLETED) DiagnosticStatus.PASS else DiagnosticStatus.FAIL,
+                        message = if (result.operation == com.city16011.localai.AssistantOperation.SHOW_COMPLETED) "APP 導覽意圖辨識正常" else "APP 導覽意圖辨識測試未通過",
+                        remediationHint = "檢查核心操作意圖與 APP 導覽合約。"
+                    )
+                },
+                DiagnosticCheck {
+                    val parsed = ReportQueryParser().parse("今天收入")
+                    DiagnosticItem(
+                        id = "local_ai_report_parser",
+                        status = if (parsed != null) DiagnosticStatus.PASS else DiagnosticStatus.FAIL,
+                        message = if (parsed != null) "統計日期與指標解析正常" else "統計查詢解析測試未通過",
+                        remediationHint = "檢查 ReportQueryParser 日期與指標解析。"
                     )
                 }
             )
