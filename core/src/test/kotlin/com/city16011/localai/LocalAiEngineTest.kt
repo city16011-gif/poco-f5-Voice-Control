@@ -164,7 +164,18 @@ class LocalAiEngineTest {
         assertEquals(AssistantOperation.START_SCREENSHOT_MONITOR, engine.process("監聽新截圖").operation)
         assertEquals(AssistantOperation.RELOAD_LATEST_SCREENSHOT, engine.process("重新讀取截圖").operation)
         assertEquals(AssistantOperation.SET_DELIVERY_MODE, engine.process("切到外送模式").operation)
-        assertEquals(AssistantOperation.SET_MANUAL_MODE, engine.process("切換手動模式").operation)
+        listOf(
+            "切換手動模式",
+            "打開手動",
+            "幫我打開手動",
+            "開手動",
+            "幫我開手動",
+            "打開手動模式",
+            "開啟手動模式",
+            "手動開單"
+        ).forEach { phrase ->
+            assertEquals(AssistantOperation.SET_MANUAL_MODE, engine.process(phrase).operation, phrase)
+        }
         assertEquals(AssistantOperation.OPEN_LAW_CONFIG_EDITOR, engine.process("設定專法參數").operation)
         assertEquals(AssistantOperation.OPEN_TIRE_PRESSURE_EDITOR, engine.process("設定前後輪胎壓").operation)
         assertEquals(AssistantOperation.OPEN_TOTAL_INCOME_EDITOR, engine.process("修改總收入").operation)
