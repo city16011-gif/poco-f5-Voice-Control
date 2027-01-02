@@ -59,6 +59,10 @@ class LocalAiEngine(
     /** Parse cash-write details in the core; the host only resolves the ordinal to an APP order. */
     fun parseCashWriteRequest(input: String): ParsedCashWriteRequest {
         val normalized = input.replace(" ", "").replace("　", "")
+        val hasQuestionPunctuation = input.trim().endsWith("?") || input.trim().endsWith("？")
+        if (!isCashWriteRequest(normalize(input), hasQuestionPunctuation)) {
+            return ParsedCashWriteRequest(null, null)
+        }
         val ordinal = parseOrderOrdinal(normalized)
         val amountText = normalized
             .replace(Regex("""(?:[0-9]{4}[年/-])?[0-9]{1,2}[月/-][0-9]{1,2}(?:日|號|号)?"""), "")
