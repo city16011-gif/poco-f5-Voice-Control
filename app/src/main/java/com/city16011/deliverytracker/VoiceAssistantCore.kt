@@ -184,6 +184,9 @@ internal class VoiceAssistantCore {
 
     fun start(): Boolean = runtime.start().coreReady
 
+    /** True only while the runtime passed startup diagnostics and remains active. */
+    fun isReady(): Boolean = runtime.isStarted()
+
     /** Re-run the core semantic, parser, routing and safety self-tests on demand. */
     fun runDiagnostics() = runtime.inspectDiagnostics()
 
