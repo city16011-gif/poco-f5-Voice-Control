@@ -178,6 +178,10 @@ class OverlayService : Service() {
             updateTimers()
             updateBallValues()
             refreshOverlay()
+            getSharedPreferences(AI_GUARD_PREFS, MODE_PRIVATE).edit()
+                .putLong(KEY_OVERLAY_HEARTBEAT_MS, System.currentTimeMillis())
+                .putBoolean(KEY_OVERLAY_ATTACHED, root?.isAttachedToWindow == true)
+                .apply()
             checkAiBackgroundHealth()
             handler.postDelayed(this, 1000L)
         }
@@ -367,6 +371,9 @@ class OverlayService : Service() {
         textToSpeech?.stop()
         textToSpeech?.shutdown()
         textToSpeech = null
+        getSharedPreferences(AI_GUARD_PREFS, MODE_PRIVATE).edit()
+            .putBoolean(KEY_OVERLAY_ATTACHED, false)
+            .apply()
         detachSafely()
         super.onDestroy()
     }
@@ -2749,6 +2756,8 @@ class OverlayService : Service() {
         private const val AI_GUARD_PREFS = "ai_background_guard"
         private const val KEY_OCR_MONITOR_ENABLED = "ocr_monitor_enabled"
         private const val KEY_OCR_HEARTBEAT_MS = "ocr_monitor_heartbeat_ms"
+        const val KEY_OVERLAY_HEARTBEAT_MS = "overlay_service_heartbeat_ms"
+        const val KEY_OVERLAY_ATTACHED = "overlay_service_attached"
         const val EXTRA_OCR_PREVIEW_STACKED = "ocr_preview_stacked"
         const val ACTION_STOP = "com.city16011.deliverytracker.action.STOP_OVERLAY"
         const val ACTION_HIDE = "com.city16011.deliverytracker.action.HIDE_OVERLAY"
