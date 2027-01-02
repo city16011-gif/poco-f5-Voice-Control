@@ -11,8 +11,12 @@ class LocalAiEngineTest {
     @Test
     fun recognizesExplicitWholeAppSelfDiagnosticRequest() {
         val engine = LocalAiEngine()
-        assertEquals(AssistantOperation.RUN_SELF_DIAGNOSTIC, engine.process("助手自檢").operation)
-        assertEquals(AssistantOperation.RUN_SELF_DIAGNOSTIC, engine.process("檢查全部功能").operation)
+        val spokenSelfCheck = engine.process("助手自檢")
+        assertEquals(Intent.COMMAND, spokenSelfCheck.intent)
+        assertEquals(AssistantOperation.RUN_SELF_DIAGNOSTIC, spokenSelfCheck.operation)
+        val allFeaturesCheck = engine.process("檢查全部功能")
+        assertEquals(Intent.COMMAND, allFeaturesCheck.intent)
+        assertEquals(AssistantOperation.RUN_SELF_DIAGNOSTIC, allFeaturesCheck.operation)
         assertNull(engine.process("我今天先去跑幾個小時").operation)
     }
 
