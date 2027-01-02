@@ -426,7 +426,10 @@ class LocalAiEngine(
         command.contains("備份") && !command.contains("還原")
 
     private fun isTimeMutationRequest(command: String): Boolean =
-        listOf("重設時間", "重置時間", "重設時間戳", "重置時間戳").any(command::contains)
+        listOf(
+            "重設時間", "重置時間", "重設時間戳", "重置時間戳",
+            "重設接單時間", "重置接單時間", "修改接單時間", "改接單時間"
+        ).any(command::contains)
 
     private fun isDirectedAtAssistant(text: String): Boolean {
         val value = normalize(text)
