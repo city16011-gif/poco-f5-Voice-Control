@@ -352,6 +352,8 @@ class LocalAiEngine(
             OP_SHOW_HOME.any(command::startsWith) -> AssistantOperation.SHOW_HOME
             OP_SHOW_COMPLETED.any(command::startsWith) -> AssistantOperation.SHOW_COMPLETED
             OP_SHOW_SETTINGS.any(command::startsWith) -> AssistantOperation.SHOW_SETTINGS
+            OP_EXPAND_ACTIVE_ORDERS.any(command::startsWith) -> AssistantOperation.EXPAND_ACTIVE_ORDERS
+            OP_COLLAPSE_ACTIVE_ORDERS.any(command::startsWith) -> AssistantOperation.COLLAPSE_ACTIVE_ORDERS
             OP_SHOW_FLOATING_BALL.any(command::startsWith) -> AssistantOperation.SHOW_FLOATING_BALL
             OP_HIDE_FLOATING_BALL.any(command::startsWith) -> AssistantOperation.HIDE_FLOATING_BALL
             OP_APP_TO_BACKGROUND.any(command::startsWith) -> AssistantOperation.APP_TO_BACKGROUND
@@ -364,6 +366,7 @@ class LocalAiEngine(
             OP_OPEN_TIRE_PRESSURE_EDITOR.any(command::startsWith) -> AssistantOperation.OPEN_TIRE_PRESSURE_EDITOR
             OP_OPEN_TOTAL_INCOME_EDITOR.any(command::startsWith) -> AssistantOperation.OPEN_TOTAL_INCOME_EDITOR
             OP_OPEN_BIWEEKLY_DRAWER.any(command::startsWith) -> AssistantOperation.OPEN_BIWEEKLY_DRAWER
+            OP_OPEN_BIWEEKLY_SETTLEMENT_EDITOR.any(command::startsWith) -> AssistantOperation.OPEN_BIWEEKLY_SETTLEMENT_EDITOR
             OP_OPEN_SCREENSHOT_SWAP_MODE.any(command::startsWith) -> AssistantOperation.OPEN_SCREENSHOT_SWAP_MODE
             isActiveOrdersQuery(command) -> AssistantOperation.QUERY_ACTIVE_ORDERS
             isTodayOrdersQuery(command) -> AssistantOperation.QUERY_TODAY_ORDERS
@@ -582,18 +585,21 @@ class LocalAiEngine(
             "重載截圖", "重新載入截圖", "重新讀取截圖", "重讀截圖", "重新辨識最新截圖", "重跑最新截圖"
         )
         val OP_SET_DELIVERY_MODE = listOf("切換外送模式", "切到外送模式", "使用外送模式", "外送模式")
-        val OP_SET_MANUAL_MODE = listOf("切換手動模式", "切到手動模式", "使用手動模式", "手動模式")
+        val OP_SET_MANUAL_MODE = listOf("切換手動模式", "切到手動模式", "使用手動模式", "手動模式", "手動開單", "新增手動訂單", "手動輸入訂單", "開啟手動輸入", "我要手動輸入", "新增訂單")
         val OP_OPEN_LAW_CONFIG_EDITOR = listOf("編輯專法參數", "設定專法參數", "修改專法設定", "調整專法參數", "開啟專法設定")
         val OP_OPEN_TIRE_PRESSURE_EDITOR = listOf("設定胎壓", "修改胎壓", "調整胎壓", "設定前後輪胎壓", "編輯胎壓")
         val OP_OPEN_TOTAL_INCOME_EDITOR = listOf("編輯總收入", "修改總收入", "調整總收入", "手動輸入總收入")
         val OP_OPEN_BIWEEKLY_DRAWER = listOf("打開雙週結算", "查看雙週結算", "展開雙週結算", "看雙週結算抽屜", "雙週結算明細")
+        val OP_OPEN_BIWEEKLY_SETTLEMENT_EDITOR = listOf("新增結算本期雙週資料", "新增雙週資料", "結算本期雙週", "新增雙週結算", "開啟雙週結算輸入")
+        val OP_EXPAND_ACTIVE_ORDERS = listOf("展開進行中訂單", "打開進行中訂單清單", "展開訂單清單", "顯示所有進行中訂單")
+        val OP_COLLAPSE_ACTIVE_ORDERS = listOf("收起進行中訂單", "收起訂單清單", "隱藏進行中訂單", "摺疊進行中訂單")
         val OP_OPEN_SCREENSHOT_SWAP_MODE = listOf("互換夾疊截圖", "開啟截圖互換", "開始互換相片", "互換相片模式")
         val APP_OPERATION_REQUESTS = OP_SELF_DIAGNOSTIC + OP_SHOW_DIAGNOSTIC_REPORT + OP_SHOW_REPORT + OP_SHOW_HOME + OP_SHOW_COMPLETED +
-            OP_SHOW_SETTINGS + OP_SHOW_FLOATING_BALL + OP_HIDE_FLOATING_BALL +
+            OP_SHOW_SETTINGS + OP_EXPAND_ACTIVE_ORDERS + OP_COLLAPSE_ACTIVE_ORDERS + OP_SHOW_FLOATING_BALL + OP_HIDE_FLOATING_BALL +
             OP_APP_TO_BACKGROUND + OP_APP_TO_FOREGROUND + OP_START_SCREENSHOT_MONITOR +
             OP_RELOAD_LATEST_SCREENSHOT + OP_SET_DELIVERY_MODE + OP_SET_MANUAL_MODE +
             OP_OPEN_LAW_CONFIG_EDITOR + OP_OPEN_TIRE_PRESSURE_EDITOR +
-            OP_OPEN_TOTAL_INCOME_EDITOR + OP_OPEN_BIWEEKLY_DRAWER + OP_OPEN_SCREENSHOT_SWAP_MODE
+            OP_OPEN_TOTAL_INCOME_EDITOR + OP_OPEN_BIWEEKLY_DRAWER + OP_OPEN_BIWEEKLY_SETTLEMENT_EDITOR + OP_OPEN_SCREENSHOT_SWAP_MODE
         val COMMAND_PREFIXES = listOf(
             "幫我", "幫忙", "打開", "關掉", "切換", "設定", "查詢", "查一下",
             "填寫", "新增", "刪除", "修改", "整理", "請幫我", "麻煩幫我", "我想查", "我想看"
