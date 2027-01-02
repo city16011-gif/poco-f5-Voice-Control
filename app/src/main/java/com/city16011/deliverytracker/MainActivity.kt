@@ -723,6 +723,12 @@ class MainActivity : AppCompatActivity() {
                 drawerExpanded = true
                 renderCurrentTab()
             }
+            OverlayService.EXTRA_ACTION_OPEN_SCREENSHOT_SWAP_MODE -> {
+                currentTab = 0
+                screenshotSwapModeEnabled = true
+                selectedScreenshotSwapOrderId = ""
+                renderCurrentTab()
+            }
         }
     }
 
