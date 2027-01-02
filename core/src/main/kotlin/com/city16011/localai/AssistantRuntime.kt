@@ -52,8 +52,13 @@ class AssistantRuntime(
         val previousTopic = conversationState.resolveFollowUp()
         conversationState.remember(request.text)
         val result = engine.process(request.text)
+        // A short follow-up such as「那現金」inherits the previous report's date/period.
+        val contextualReport = if (result.intent == Intent.FOLLOW_UP && previousTopic != null) {
+            reportQueryParser.parse(previousTopic + request.text)
+        } else null
         val operation = result.operation ?: if (
-            (result.intent == Intent.QUESTION || result.intent == Intent.COMMAND || result.intent == Intent.FOLLOW_UP) && reportQueryParser.parse(request.text) != null
+            (result.intent == Intent.QUESTION || result.intent == Intent.COMMAND || result.intent == Intent.FOLLOW_UP) &&
+            (reportQueryParser.parse(request.text) != null || contextualReport != null)
         ) AssistantOperation.QUERY_PERIOD_REPORT else null
         val restrictedOperation = operation != null && operation in setOf(
             AssistantOperation.APP_TO_BACKGROUND,
