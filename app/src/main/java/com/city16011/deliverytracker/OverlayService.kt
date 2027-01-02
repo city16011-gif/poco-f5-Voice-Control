@@ -1284,7 +1284,16 @@ class OverlayService : Service() {
                     }
                     return
                 }
-                reportVoiceDiagnostic("V07", "SpeechRecognizer 錯誤碼 E=$error（已重試 $voiceRestartAttempts 次）")
+                // ERROR_NO_MATCH (7) and ERROR_SPEECH_TIMEOUT are ordinary ASR
+                // no-result outcomes, not app/recognizer faults. Keep the existing
+                // retry/idle handling below, but do not surface a false V07 failure.
+                if (error != SpeechRecognizer.ERROR_NO_MATCH &&
+                    error != SpeechRecognizer.ERROR_SPEECH_TIMEOUT
+                ) {
+                    reportVoiceDiagnostic("V07", "SpeechRecognizer 錯誤碼 E=$error（已重試 $voiceRestartAttempts 次）")
+                } else {
+                    Log.i("VoiceCapture", "SpeechRecognizer returned no match/timeout (error=$error); handled as normal retry")
+                }
                 stopSpeechRecognizerOnly()
                 voiceSpeechDetected = false
                 val coldStartError = error == SpeechRecognizer.ERROR_CLIENT ||
