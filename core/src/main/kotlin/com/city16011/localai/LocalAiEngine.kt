@@ -308,6 +308,7 @@ class LocalAiEngine(
             AssistantOperation.OPEN_TIRE_PRESSURE_EDITOR -> "胎壓設定"
             AssistantOperation.OPEN_TOTAL_INCOME_EDITOR -> "總收入編輯"
             AssistantOperation.OPEN_BIWEEKLY_DRAWER -> "雙週結算抽屜"
+            AssistantOperation.OPEN_SCREENSHOT_SWAP_MODE -> "夾疊截圖互換"
             AssistantOperation.DENY_ORDER_MUTATION -> "訂單狀態變更（未授權）"
             AssistantOperation.DENY_BACKUP_OPERATION -> "備份操作（未授權）"
             AssistantOperation.DENY_TIME_MUTATION -> "時間修改（未授權）"
@@ -357,6 +358,7 @@ class LocalAiEngine(
             OP_OPEN_TIRE_PRESSURE_EDITOR.any(command::startsWith) -> AssistantOperation.OPEN_TIRE_PRESSURE_EDITOR
             OP_OPEN_TOTAL_INCOME_EDITOR.any(command::startsWith) -> AssistantOperation.OPEN_TOTAL_INCOME_EDITOR
             OP_OPEN_BIWEEKLY_DRAWER.any(command::startsWith) -> AssistantOperation.OPEN_BIWEEKLY_DRAWER
+            OP_OPEN_SCREENSHOT_SWAP_MODE.any(command::startsWith) -> AssistantOperation.OPEN_SCREENSHOT_SWAP_MODE
             isTodayOrdersQuery(command) -> AssistantOperation.QUERY_TODAY_ORDERS
             (OP_QUERY_COMPLETED_ORDERS.any(command::contains) || isCompletedOrderQuery(command)) ->
                 AssistantOperation.QUERY_COMPLETED_ORDERS
@@ -556,12 +558,13 @@ class LocalAiEngine(
         val OP_OPEN_TIRE_PRESSURE_EDITOR = listOf("設定胎壓", "修改胎壓", "調整胎壓", "設定前後輪胎壓", "編輯胎壓")
         val OP_OPEN_TOTAL_INCOME_EDITOR = listOf("編輯總收入", "修改總收入", "調整總收入", "手動輸入總收入")
         val OP_OPEN_BIWEEKLY_DRAWER = listOf("打開雙週結算", "查看雙週結算", "展開雙週結算", "看雙週結算抽屜", "雙週結算明細")
+        val OP_OPEN_SCREENSHOT_SWAP_MODE = listOf("互換夾疊截圖", "開啟截圖互換", "開始互換相片", "互換相片模式")
         val APP_OPERATION_REQUESTS = OP_SELF_DIAGNOSTIC + OP_SHOW_REPORT + OP_SHOW_HOME + OP_SHOW_COMPLETED +
             OP_SHOW_SETTINGS + OP_SHOW_FLOATING_BALL + OP_HIDE_FLOATING_BALL +
             OP_APP_TO_BACKGROUND + OP_APP_TO_FOREGROUND + OP_START_SCREENSHOT_MONITOR +
             OP_RELOAD_LATEST_SCREENSHOT + OP_SET_DELIVERY_MODE + OP_SET_MANUAL_MODE +
             OP_OPEN_LAW_CONFIG_EDITOR + OP_OPEN_TIRE_PRESSURE_EDITOR +
-            OP_OPEN_TOTAL_INCOME_EDITOR + OP_OPEN_BIWEEKLY_DRAWER
+            OP_OPEN_TOTAL_INCOME_EDITOR + OP_OPEN_BIWEEKLY_DRAWER + OP_OPEN_SCREENSHOT_SWAP_MODE
         val COMMAND_PREFIXES = listOf(
             "幫我", "幫忙", "打開", "關掉", "切換", "設定", "查詢", "查一下",
             "填寫", "新增", "刪除", "修改", "整理", "請幫我", "麻煩幫我", "我想查", "我想看"
