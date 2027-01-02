@@ -42,6 +42,13 @@ Rule: **replace the decision core, preserve the APP's native hands, mouth, data 
 | Startup health checks and recovery | Existing StartupSelfCheck, OverlayService heartbeat guard and OCR service heartbeat | Core startup diagnostics run through VoiceAssistantCore; startup check retries unhealthy overlay/OCR services once, then verifies fresh heartbeats. Spoken「自檢」also attempts overlay reattachment, core restart and OCR restart, waits, then runs the full report | Recovery-and-recheck loop implemented; failures are reported with reasons. Android background restrictions, permission denial and hardware faults may remain non-recoverable and require user action; device regression remains pending |
 | Proactive delivery monitoring | Existing OCR/background heartbeat and overlay refresh | OCR order metadata is forwarded to the core and evaluated once | Partial: OCR field-integrity and cash reminders are active; cross-order historical trends and real-time sensor events are not connected. Heartbeat proves observer liveness only, not end-to-end OCR success. |
 
+## Natural-language read coverage
+
+- Relative-date shorthand such as「昨天收入」and「前天工時」is classified as a read query. Follow-ups such as「那現金」reuse the last report date and still pass through the read-query skill permission gate.
+- Period queries cover today, this week, last week, this month, last month and the configured 14-day biweekly period. Metrics include net income, gross fare, cash, bonus/reward, completed count, distance, work duration, law difference, per-kilometer rate, average fare, average hourly rate and full report.
+- Today and biweekly voice income are calculated from the selected completed-order range; this avoids returning the weekly accumulator for a daily or 14-day question. This-week and saved last-week behavior remain aligned with the APP's existing weekly accumulator/snapshot.
+-「看每一筆訂單的明細」routes to the existing read-only today-order summary. Completed-date queries open the matching calendar date; ordinal follow-ups select the same newest-first order numbering used by the completed list.
+
 ## Self-check and recovery behavior
 
 - On each new APP foreground session, StartupSelfCheck checks the prior overlay/OCR health snapshot, requests startup for enabled services, waits for fresh heartbeats, retries an unhealthy service once, and verifies again before reporting.
