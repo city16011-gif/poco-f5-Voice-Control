@@ -14,6 +14,7 @@ enum class InputSource { TEXT, SPEECH, APP_EVENT }
 
 /** Semantic hand-off only; the Android host remains responsible for execution. */
 enum class AssistantOperation {
+    RUN_SELF_DIAGNOSTIC,
     SHOW_REPORT,
     SHOW_HOME,
     SHOW_COMPLETED,
