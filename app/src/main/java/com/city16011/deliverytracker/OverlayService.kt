@@ -1224,7 +1224,7 @@ class OverlayService : Service() {
             semantic.operation == com.city16011.localai.AssistantOperation.PREPARE_CASH_WRITE
         ) {
             if (amount == null) {
-                speakAiMessage("要填哪一筆現金單、金額是多少？", continueConversation = true)
+                speakAiMessage("請一次說明第幾筆現金單和金額，例如「填第2筆現金300」。", continueConversation = true)
                 return
             }
             val cashOrders = store.getActiveOrders().filter { it.hasCashPayment || it.cashCollected > 0.0 }
@@ -1234,7 +1234,7 @@ class OverlayService : Service() {
             }
             val ordinal = extractCashOrdinal(text)
             if (ordinal == null) {
-                speakAiMessage("你要指定第幾筆現金單？我先不猜是哪一筆。", continueConversation = true)
+                speakAiMessage("請再說一次，明確包含第幾筆現金單和金額，我才不會填錯。", continueConversation = true)
                 return
             }
             val index = ordinal - 1
