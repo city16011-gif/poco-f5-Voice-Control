@@ -827,6 +827,39 @@ class OverlayService : Service() {
         }
     }
 
+    private fun todayAllOrdersReply(): String {
+        val dayKey = todayKey()
+        val orders = store.getAllOrders().filter { order ->
+            val timestamp = if (order.isCompleted && order.deliveredAtMs > 0L) {
+                order.deliveredAtMs
+            } else {
+                order.createdAtMs
+            }
+            SimpleDateFormat("yyyy-MM-dd", Locale.TAIWAN)
+                .format(java.util.Date(timestamp - 4L * 60L * 60L * 1000L)) == dayKey
+        }.sortedBy { it.createdAtMs }
+
+        if (orders.isEmpty()) return "今天目前沒有訂單。"
+        val activeCount = orders.count { !it.isCompleted }
+        val completedCount = orders.count { it.isCompleted }
+        val details = orders.mapIndexed { index, order ->
+            val status = if (order.isCompleted) "已完成" else "進行中"
+            val payment = if (order.cashCollected > 0.0) {
+                "，現金已收" + formatMoney(order.cashCollected) + "元"
+            } else if (order.hasCashPayment) {
+                "，現金待補登"
+            } else {
+                ""
+            }
+            (index + 1).toString() + "，" + order.storeName.ifBlank { "未辨識店家" } +
+                "，" + formatMoney(order.fare) + "元，" +
+                String.format(Locale.TAIWAN, "%.1f", order.distanceKm) + "公里，" +
+                status + payment
+        }
+        return "今天共" + orders.size + "筆，進行中" + activeCount +
+            "筆，已完成" + completedCount + "筆。" + details.joinToString("。")
+    }
+
     private fun completedOrderReply(question: String, dateOverride: String? = null): String {
         val prefs = getSharedPreferences("voice_completed_selection", MODE_PRIVATE)
         val date = dateOverride ?: parseCompletedDate(question) ?: prefs.getString("date", null) ?: SimpleDateFormat(
@@ -921,6 +954,10 @@ class OverlayService : Service() {
         reportQuery: com.city16011.localai.ParsedReportQuery?
     ): Boolean {
         when (operation) {
+            com.city16011.localai.AssistantOperation.QUERY_TODAY_ORDERS -> {
+                speakAiMessage(todayAllOrdersReply(), continueConversation = true)
+                return true
+            }
             com.city16011.localai.AssistantOperation.QUERY_COMPLETED_ORDERS -> {
                 val queryDate = parseCompletedDate(utterance) ?: SimpleDateFormat("yyyy-MM-dd", Locale.TAIWAN)
                     .format(java.util.Date(System.currentTimeMillis() - 4L * 60L * 60L * 1000L))
