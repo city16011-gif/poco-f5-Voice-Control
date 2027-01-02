@@ -982,6 +982,33 @@ class OverlayService : Service() {
             else -> Unit
         }
 
+        when (operation) {
+            com.city16011.localai.AssistantOperation.SHOW_FLOATING_BALL -> {
+                appIsVisible = false
+                root?.visibility = View.VISIBLE
+                refreshOverlay()
+                speakAiMessage("好，懸浮球已顯示。", continueConversation = true)
+                return true
+            }
+            com.city16011.localai.AssistantOperation.HIDE_FLOATING_BALL -> {
+                appIsVisible = true
+                promoteMicrophoneForegroundIfEligible()
+                dismissImagePopup()
+                root?.visibility = View.GONE
+                speakAiMessage("好，懸浮球已收起。", continueConversation = true)
+                return true
+            }
+            com.city16011.localai.AssistantOperation.APP_TO_FOREGROUND -> {
+                if (openMainActivity(null)) {
+                    speakAiMessage("好，幫你把外送助手切到前景。", continueConversation = true)
+                } else {
+                    speakAiMessage("目前無法把外送助手切到前景。", continueConversation = true)
+                }
+                return true
+            }
+            else -> Unit
+        }
+
         val targetTab = when (operation) {
             com.city16011.localai.AssistantOperation.SHOW_HOME -> 0
             com.city16011.localai.AssistantOperation.SHOW_REPORT -> 1
@@ -1125,6 +1152,16 @@ class OverlayService : Service() {
         // The new core selects the APP operation; existing host APIs perform the navigation.
         if (dispatchCoreOperation(semantic?.operation, rawText)) return
 
+        val amount = extractVoiceAmount(text)
+        val rangePeriodQuery = listOf("本週", "本周", "上週", "上周", "本月", "雙週", "雙周", "兩週", "兩周").any(text::contains)
+        val reportQuery = if (amount == null && !rangePeriodQuery) {
+            runCatching { voiceAssistantCore?.parseReportQuery(rawText, System.currentTimeMillis()) }.getOrNull()
+        } else null
+        if (reportQuery != null) {
+            speakAiMessage(dateReportReply(reportQuery), continueConversation = true)
+            return
+        }
+
         if (text.contains("備份") && !text.contains("還原")) {
             speakAiMessage("這個沒設定。", continueConversation = true)
             return
@@ -1170,15 +1207,6 @@ class OverlayService : Service() {
             return
         }
 
-        val amount = extractVoiceAmount(text)
-        val rangePeriodQuery = listOf("本週", "本周", "上週", "上周", "本月", "雙週", "雙周", "兩週", "兩周").any(text::contains)
-        val reportQuery = if (amount == null && !rangePeriodQuery) {
-            runCatching { voiceAssistantCore?.parseReportQuery(rawText, System.currentTimeMillis()) }.getOrNull()
-        } else null
-        if (reportQuery != null) {
-            speakAiMessage(dateReportReply(reportQuery), continueConversation = true)
-            return
-        }
         val statsKeywords = listOf("收入", "賺", "差額", "幾單", "幾筆", "單數", "接單", "公里", "每公里", "時間", "分鐘", "多久", "加成", "獎勵", "小費", "統計", "本週", "本周", "本月", "上週", "上周", "雙週", "雙周", "兩週", "兩周")
         if (statsKeywords.any(text::contains)) {
             speakAiMessage(todayStatsReply(text), continueConversation = true)
