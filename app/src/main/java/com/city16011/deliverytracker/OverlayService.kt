@@ -1177,6 +1177,7 @@ class OverlayService : Service() {
             }
             com.city16011.localai.AssistantOperation.QUERY_CASH_STATS -> {
                 val periodQuery = voiceAssistantCore?.parsePeriodReportQuery(utterance, System.currentTimeMillis())
+                if (periodQuery != null) openStatsPeriod(periodQuery.period)
                 val reply = reportQuery?.let(::dateReportReply) ?: periodQuery?.let(::todayStatsReply)
                     ?: "我有接到你要查現金統計，但日期或統計範圍還不夠明確。你要查今天、本週還是上週？"
                 speakAiMessage(reply, continueConversation = true)
@@ -1195,6 +1196,7 @@ class OverlayService : Service() {
             com.city16011.localai.AssistantOperation.PREPARE_CASH_WRITE -> return false
             com.city16011.localai.AssistantOperation.QUERY_PERIOD_REPORT -> {
                 val periodQuery = voiceAssistantCore?.parsePeriodReportQuery(utterance, System.currentTimeMillis())
+                if (periodQuery != null) openStatsPeriod(periodQuery.period)
                 speakAiMessage(
                     periodQuery?.let(::todayStatsReply)
                         ?: "我知道你要看統計，請告訴我要查今天、本週、上週、本月或上個月。",
@@ -1280,7 +1282,25 @@ class OverlayService : Service() {
         return true
     }
 
-    private fun openMainActivity(targetTab: Int?, showDiagnostic: Boolean = false): Boolean {
+    private fun openStatsPeriod(period: com.city16011.localai.ReportPeriod): Boolean {
+        val range = when (period) {
+            com.city16011.localai.ReportPeriod.TODAY -> "TODAY"
+            com.city16011.localai.ReportPeriod.THIS_WEEK -> "WEEK"
+            com.city16011.localai.ReportPeriod.LAST_WEEK -> "LAST_WEEK"
+            com.city16011.localai.ReportPeriod.THIS_MONTH,
+            com.city16011.localai.ReportPeriod.LAST_MONTH -> "MONTH"
+            com.city16011.localai.ReportPeriod.BIWEEK -> "BIWEEK"
+        }
+        val monthOffset = if (period == com.city16011.localai.ReportPeriod.LAST_MONTH) 1 else 0
+        return openMainActivity(1, statsRange = range, statsMonthOffset = monthOffset)
+    }
+
+    private fun openMainActivity(
+        targetTab: Int?,
+        showDiagnostic: Boolean = false,
+        statsRange: String? = null,
+        statsMonthOffset: Int? = null
+    ): Boolean {
         return runCatching {
             val intent = Intent(this, MainActivity::class.java).apply {
                 addFlags(
@@ -1291,6 +1311,8 @@ class OverlayService : Service() {
                 if (targetTab != null) {
                     putExtra(EXTRA_VOICE_TARGET_TAB, targetTab)
                 }
+                if (statsRange != null) putExtra(EXTRA_VOICE_STATS_RANGE, statsRange)
+                if (statsMonthOffset != null) putExtra(EXTRA_VOICE_STATS_MONTH_OFFSET, statsMonthOffset)
                 if (showDiagnostic) putExtra(EXTRA_SHOW_DIAGNOSTIC, true)
             }
             startActivity(intent)
@@ -3033,6 +3055,8 @@ class OverlayService : Service() {
         const val ACTION_POST_UPDATE_CHECK = "com.city16011.deliverytracker.action.POST_UPDATE_CHECK"
         const val EXTRA_AI_SPEAK_TEXT = "ai_speak_text"
         const val EXTRA_VOICE_TARGET_TAB = "voice_target_tab"
+        const val EXTRA_VOICE_STATS_RANGE = "voice_stats_range"
+        const val EXTRA_VOICE_STATS_MONTH_OFFSET = "voice_stats_month_offset"
         const val EXTRA_SHOW_DIAGNOSTIC = "show_self_diagnostic"
         const val ACTION_RUN_SELF_DIAGNOSTIC = "com.city16011.deliverytracker.action.RUN_SELF_DIAGNOSTIC"
         private const val AI_GUARD_PREFS = "ai_background_guard"
