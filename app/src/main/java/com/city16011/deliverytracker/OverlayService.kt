@@ -108,22 +108,13 @@ class OverlayService : Service() {
     private var ocrFailureAnnounced = false
     private var pendingIdleTap: Runnable? = null
     private data class PendingCashWrite(val orderId: String, val amount: Double, val ordinal: Int, val createdAtMs: Long)
-    private enum class PendingOrderAction { MARK_PICKED_UP, MARK_DELIVERED, CANCEL }
-    private data class PendingOrderWrite(
-        val orderId: String,
-        val ordinal: Int,
-        val action: PendingOrderAction,
-        val createdAtMs: Long
-    )
     private var pendingCashWrite: PendingCashWrite? = null
-    private var pendingOrderWrite: PendingOrderWrite? = null
     private var pendingBackupDestination = false
     private var pendingCompletedDate: String? = null
     private var pendingCompletedDateAtMs = 0L
     private val pendingCashTimeout = Runnable {
-        val hadPendingWrite = pendingCashWrite != null || pendingOrderWrite != null
+        val hadPendingWrite = pendingCashWrite != null
         pendingCashWrite = null
-        pendingOrderWrite = null
         voiceAssistantCore?.cancelPendingCashWrite()
         if (hadPendingWrite && voiceConversationActive) {
             speakAiMessage("操作確認已逾時，沒有寫入。", continueConversation = true)
@@ -612,7 +603,6 @@ class OverlayService : Service() {
     private fun clearPendingCashWrite() {
         handler.removeCallbacks(pendingCashTimeout)
         pendingCashWrite = null
-        pendingOrderWrite = null
         voiceAssistantCore?.cancelPendingCashWrite()
     }
 
@@ -1069,8 +1059,7 @@ class OverlayService : Service() {
         val text = rawText.replace(" ", "").replace("　", "")
 
         val pending = pendingCashWrite
-        val pendingOrder = pendingOrderWrite
-        if (pending != null || pendingOrder != null) {
+        if (pending != null) {
             val confirmationText = text.trim().trimEnd('。', '！', '!', '，', ',')
             val isConfirm = confirmationText == "確認"
             val isCancel = confirmationText == "取消" || confirmationText == "取消操作"
@@ -1080,63 +1069,26 @@ class OverlayService : Service() {
                 return
             }
             if (isConfirm) {
-                val cashAuthorized = pending?.let {
-                    voiceAssistantCore?.confirmCashWrite(
-                        confirmationText, it.orderId, it.ordinal, it.amount, System.currentTimeMillis()
-                    ) == true
-                } ?: false
+                val cashAuthorized = voiceAssistantCore?.confirmCashWrite(
+                    confirmationText, pending.orderId, pending.ordinal, pending.amount, System.currentTimeMillis()
+                ) == true
                 clearPendingCashWrite()
-                if (pending != null) {
-                    if (!cashAuthorized) {
-                        speakAiMessage("確認授權未通過，資料沒有寫入。", continueConversation = true)
-                        return
-                    }
-                    val order = store.getActiveOrders().firstOrNull { it.orderId == pending.orderId }
-                    when {
-                        order == null || (!order.hasCashPayment && order.cashCollected <= 0.0) ->
-                            speakAiMessage("原本指定的現金單已不存在，沒有寫入。", continueConversation = true)
-                        order.cashCollected > 0.0 ->
-                            speakAiMessage("這筆已有手動現金資料，為避免覆蓋，沒有寫入。", continueConversation = true)
-                        else -> {
-                            store.updateManualCash(pending.orderId, pending.amount)
-                            lastSignature = ""
-                            refreshOverlay()
-                            updateBallValues()
-                            speakAiMessage("已確認，第" + pending.ordinal + "筆現金單已填入" + formatMoney(pending.amount) + "元。", continueConversation = true)
-                        }
-                    }
-                } else if (pendingOrder != null) {
-                    val order = store.getActiveOrders().firstOrNull { it.orderId == pendingOrder.orderId }
-                    if (order == null) {
-                        speakAiMessage("原本指定的訂單已不存在或狀態已變更，沒有寫入。", continueConversation = true)
-                    } else {
-                        when (pendingOrder.action) {
-                            PendingOrderAction.MARK_PICKED_UP -> {
-                                if (order.pickedUpAtMs > 0L) {
-                                    speakAiMessage("這筆已經標記取餐了，不用再改喔。", continueConversation = true)
-                                } else {
-                                    store.markPickedUp(order.orderId)
-                                    lastSignature = ""
-                                    refreshOverlay()
-                                    updateBallValues()
-                                    speakAiMessage("已確認，第" + pendingOrder.ordinal + "筆已標記取餐。", continueConversation = true)
-                                }
-                            }
-                            PendingOrderAction.MARK_DELIVERED -> {
-                                store.markDelivered(order.orderId)
-                                lastSignature = ""
-                                refreshOverlay()
-                                updateBallValues()
-                                speakAiMessage("已確認，第" + pendingOrder.ordinal + "筆訂單已完成並結算。", continueConversation = true)
-                            }
-                            PendingOrderAction.CANCEL -> {
-                                store.cancelOrder(order.orderId)
-                                lastSignature = ""
-                                refreshOverlay()
-                                updateBallValues()
-                                speakAiMessage("已確認，第" + pendingOrder.ordinal + "筆訂單已取消。", continueConversation = true)
-                            }
-                        }
+                if (!cashAuthorized) {
+                    speakAiMessage("確認授權未通過，資料沒有寫入。", continueConversation = true)
+                    return
+                }
+                val order = store.getActiveOrders().firstOrNull { it.orderId == pending.orderId }
+                when {
+                    order == null || (!order.hasCashPayment && order.cashCollected <= 0.0) ->
+                        speakAiMessage("原本指定的現金單已不存在，沒有寫入。", continueConversation = true)
+                    order.cashCollected > 0.0 ->
+                        speakAiMessage("這筆已有手動現金資料，為避免覆蓋，沒有寫入。", continueConversation = true)
+                    else -> {
+                        store.updateManualCash(pending.orderId, pending.amount)
+                        lastSignature = ""
+                        refreshOverlay()
+                        updateBallValues()
+                        speakAiMessage("已確認，第" + pending.ordinal + "筆現金單已填入" + formatMoney(pending.amount) + "元。", continueConversation = true)
                     }
                 }
                 return
