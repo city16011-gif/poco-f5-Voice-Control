@@ -75,7 +75,7 @@ class ReportQueryParser {
         listOf("差額", "專法").any(value::contains) -> ReportMetric.LAW_DIFF
         listOf("現金").any(value::contains) -> ReportMetric.CASH
         listOf("加成", "獎勵", "小費", "bonus").any(value::contains) -> ReportMetric.BONUS
-        listOf("幾單", "幾筆", "單數", "完成單數", "完成訂單數", "總單數", "接單數", "接單", "完成幾單").any(value::contains) -> ReportMetric.ORDER_COUNT
+        listOf("幾單", "幾筆", "單數", "完成單數", "完成訂單數", "總單數", "接單數", "接單量", "完成幾單").any(value::contains) -> ReportMetric.ORDER_COUNT
         listOf("公里", "里程").any(value::contains) -> ReportMetric.DISTANCE
         listOf("工時", "接單總時間", "接單時間", "分鐘", "多久", "時間").any(value::contains) -> ReportMetric.WORK_DURATION
         listOf("完成收入", "跑單收入", "總金額", "營業額").any(value::contains) -> ReportMetric.GROSS_FARE
