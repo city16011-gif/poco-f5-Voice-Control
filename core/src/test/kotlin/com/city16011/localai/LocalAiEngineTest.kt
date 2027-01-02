@@ -58,6 +58,9 @@ class LocalAiEngineTest {
         val allFeaturesCheck = engine.process("檢查全部功能")
         assertEquals(Intent.COMMAND, allFeaturesCheck.intent)
         assertEquals(AssistantOperation.RUN_SELF_DIAGNOSTIC, allFeaturesCheck.operation)
+        val showReport = engine.process("查看自檢結果")
+        assertEquals(Intent.COMMAND, showReport.intent)
+        assertEquals(AssistantOperation.SHOW_DIAGNOSTIC_REPORT, showReport.operation)
         assertNull(engine.process("我今天先去跑幾個小時").operation)
     }
 
