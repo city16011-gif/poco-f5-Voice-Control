@@ -54,6 +54,8 @@ class ReportQueryParser {
         return ParsedReportQuery(date, metric, explicitDate == null && date != today)
     }
 
+    fun parseMetric(text: String): ReportMetric = resolveMetric(normalize(text))
+
     fun clearContext() {
         lastReportDate = null
     }
