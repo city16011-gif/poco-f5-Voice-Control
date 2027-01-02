@@ -234,6 +234,7 @@ class OverlayService : Service() {
                 val message = intent.getStringExtra(EXTRA_AI_SPEAK_TEXT).orEmpty()
                 if (message.isNotBlank()) speakAiMessage(message)
             }
+            ACTION_RUN_SELF_DIAGNOSTIC -> runFullSelfDiagnostic(openPage = true)
             ACTION_POST_UPDATE_CHECK -> {
                 handler.postDelayed({
                     val prefs = getSharedPreferences(AI_GUARD_PREFS, MODE_PRIVATE)
@@ -1021,7 +1022,19 @@ class OverlayService : Service() {
         val pending = results.count { it.contains("：待實機驗證") }
         val passed = results.size - failed - pending
         val heading = "全系統自檢完成。正常${passed}項，故障${failed}項，待實機驗證${pending}項。"
-        return heading + results.joinToString("。")
+        return heading + results.joinToString("\\n")
+    }
+
+    private fun runFullSelfDiagnostic(openPage: Boolean) {
+        val report = fullSelfDiagnosticReply()
+        val summary = report.substringBefore("\\n")
+        getSharedPreferences("app_self_diagnostic", MODE_PRIVATE).edit()
+            .putString("latest_report", report)
+            .putString("latest_summary", summary)
+            .putLong("latest_at_ms", System.currentTimeMillis())
+            .apply()
+        if (openPage) openMainActivity(3, showDiagnostic = true)
+        speakAiMessage(summary, continueConversation = true)
     }
 
     /** New core selects the operation; this adapter invokes existing APP capabilities. */
@@ -1032,7 +1045,7 @@ class OverlayService : Service() {
     ): Boolean {
         when (operation) {
             com.city16011.localai.AssistantOperation.RUN_SELF_DIAGNOSTIC -> {
-                speakAiMessage(fullSelfDiagnosticReply(), continueConversation = true)
+                runFullSelfDiagnostic(openPage = true)
                 return true
             }
             com.city16011.localai.AssistantOperation.QUERY_TODAY_ORDERS -> {
@@ -1134,7 +1147,7 @@ class OverlayService : Service() {
         return true
     }
 
-    private fun openMainActivity(targetTab: Int?): Boolean {
+    private fun openMainActivity(targetTab: Int?, showDiagnostic: Boolean = false): Boolean {
         return runCatching {
             val intent = Intent(this, MainActivity::class.java).apply {
                 addFlags(
@@ -1145,6 +1158,7 @@ class OverlayService : Service() {
                 if (targetTab != null) {
                     putExtra(EXTRA_VOICE_TARGET_TAB, targetTab)
                 }
+                if (showDiagnostic) putExtra(EXTRA_SHOW_DIAGNOSTIC, true)
             }
             startActivity(intent)
             true
@@ -2886,6 +2900,8 @@ class OverlayService : Service() {
         const val ACTION_POST_UPDATE_CHECK = "com.city16011.deliverytracker.action.POST_UPDATE_CHECK"
         const val EXTRA_AI_SPEAK_TEXT = "ai_speak_text"
         const val EXTRA_VOICE_TARGET_TAB = "voice_target_tab"
+        const val EXTRA_SHOW_DIAGNOSTIC = "show_self_diagnostic"
+        const val ACTION_RUN_SELF_DIAGNOSTIC = "com.city16011.deliverytracker.action.RUN_SELF_DIAGNOSTIC"
         private const val AI_GUARD_PREFS = "ai_background_guard"
         private const val KEY_OCR_MONITOR_ENABLED = "ocr_monitor_enabled"
         private const val KEY_OCR_HEARTBEAT_MS = "ocr_monitor_heartbeat_ms"
