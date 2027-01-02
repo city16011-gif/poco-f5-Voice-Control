@@ -206,6 +206,7 @@ class LocalAiEngineTest {
     fun orderDetailsSupportSpecificFieldsAndContextualFollowUps() {
         val engine = LocalAiEngine()
         assertEquals(AssistantOperation.QUERY_ORDER_DETAILS, engine.process("看第2筆訂單金額").operation)
+        assertEquals(AssistantOperation.QUERY_ORDER_DETAILS, engine.process("看第2筆金額").operation)
         assertEquals(AssistantOperation.QUERY_ORDER_DETAILS, engine.process("那公里").operation)
         assertEquals(AssistantOperation.QUERY_ORDER_DETAILS, engine.process("看每筆訂單的現金").operation)
         assertEquals(AssistantOperation.QUERY_TODAY_ORDERS, engine.process("看今天所有訂單").operation)
