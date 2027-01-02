@@ -140,6 +140,14 @@ class MainActivity : AppCompatActivity() {
     private var ocrStatusText: String = "等待截圖或手動輸入"
     private var isYouliMode = false
     private val knownActiveOrderIds = mutableSetOf<String>()
+    private val startupSelfCheckHandler = Handler(Looper.getMainLooper())
+    private var startupSelfCheckDone = false
+    private val startupSelfCheckRunnable = Runnable {
+        if (!isFinishing && !isDestroyed && !startupSelfCheckDone) {
+            startupSelfCheckDone = true
+            StartupSelfCheck.run(this)
+        }
+    }
     private val homeModeHandler = Handler(Looper.getMainLooper())
     private val homeTimerHandler = Handler(Looper.getMainLooper())
     private val homeTimerViews = mutableListOf<Pair<TextView, Long>>()
@@ -670,6 +678,7 @@ class MainActivity : AppCompatActivity() {
     override fun onPause() {
         homeModeHandler.removeCallbacks(homeModeWatcher)
         homeTimerHandler.removeCallbacks(homeTimerWatcher)
+        startupSelfCheckHandler.removeCallbacks(startupSelfCheckRunnable)
         setOverlayAppVisible(false)
         super.onPause()
     }
@@ -678,6 +687,7 @@ class MainActivity : AppCompatActivity() {
         homeModeHandler.removeCallbacks(homeModeWatcher)
         homeTimerHandler.removeCallbacks(homeTimerWatcher)
         homeTimerViews.clear()
+        startupSelfCheckHandler.removeCallbacks(startupSelfCheckRunnable)
         if (OrderStore.onOrderRemoved != null) OrderStore.onOrderRemoved = null
         super.onDestroy()
     }
@@ -696,6 +706,10 @@ class MainActivity : AppCompatActivity() {
         }
         notifyOverlayRefresh()
         renderCurrentTab()
+        if (!startupSelfCheckDone) {
+            startupSelfCheckHandler.removeCallbacks(startupSelfCheckRunnable)
+            startupSelfCheckHandler.postDelayed(startupSelfCheckRunnable, 1800L)
+        }
     }
 
     private fun loadCardDisplayOverrides() {
