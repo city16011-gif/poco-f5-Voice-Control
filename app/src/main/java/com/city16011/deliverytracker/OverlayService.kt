@@ -110,8 +110,6 @@ class OverlayService : Service() {
     private var pendingIdleTap: Runnable? = null
     private data class PendingCashWrite(val orderId: String, val amount: Double, val ordinal: Int, val createdAtMs: Long)
     private var pendingCashWrite: PendingCashWrite? = null
-    private var pendingCompletedDate: String? = null
-    private var pendingCompletedDateAtMs = 0L
     private val pendingCashTimeout = Runnable {
         val hadPendingWrite = pendingCashWrite != null
         pendingCashWrite = null
@@ -861,8 +859,7 @@ class OverlayService : Service() {
 
     private fun completedDateSummaryReply(date: String): String {
         val orders = store.getCompletedOrdersByDate(date)
-        pendingCompletedDate = if (orders.isEmpty()) null else date
-        pendingCompletedDateAtMs = if (orders.isEmpty()) 0L else System.currentTimeMillis()
+        if (orders.isNotEmpty()) voiceAssistantCore?.rememberCompletedDate(date, System.currentTimeMillis())
         val label = runCatching {
             SimpleDateFormat("M月d號", Locale.TAIWAN).format(
                 SimpleDateFormat("yyyy-MM-dd", Locale.TAIWAN).parse(date)!!
@@ -1059,21 +1056,12 @@ class OverlayService : Service() {
             return
         }
 
-        val completedOrdinal = voiceAssistantCore?.parseOrderOrdinal(text)
-        val waitingCompletedDate = pendingCompletedDate?.takeIf {
-            System.currentTimeMillis() - pendingCompletedDateAtMs <= 30_000L
-        }
-        if (waitingCompletedDate != null && completedOrdinal != null &&
-            semantic?.operation == null && amount == null
-        ) {
-            pendingCompletedDate = null
-            pendingCompletedDateAtMs = 0L
-            speakAiMessage(completedOrderReply(text, waitingCompletedDate), continueConversation = true)
+        val completedFollowUp = runCatching {
+            voiceAssistantCore?.resolveCompletedOrderFollowUp(rawText, System.currentTimeMillis())
+        }.getOrNull()
+        if (completedFollowUp != null && semantic?.operation == null && amount == null) {
+            speakAiMessage(completedOrderReply(rawText, completedFollowUp.date), continueConversation = true)
             return
-        }
-        if (pendingCompletedDate != null && waitingCompletedDate == null) {
-            pendingCompletedDate = null
-            pendingCompletedDateAtMs = 0L
         }
 
 
