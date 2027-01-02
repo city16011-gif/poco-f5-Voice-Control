@@ -59,7 +59,7 @@ class LocalAiEngineTest {
                     description = "APP 頁面導覽",
                     requiredCapabilities = setOf("app-navigation"),
                     requiredPermissions = setOf("app-page-navigation"),
-                    operations = setOf(AssistantOperation.SHOW_REPORT)
+                    operations = setOf(AssistantOperation.SHOW_REPORT, AssistantOperation.QUERY_PERIOD_REPORT)
                 )
             )
         }
@@ -76,6 +76,10 @@ class LocalAiEngineTest {
         assertEquals(AssistantOperation.SHOW_REPORT, allowed.operation)
         assertEquals(NextStep.PROPOSE_SKILL, allowed.decision.nextStep)
         assertEquals("app_navigation", allowed.proposedSkillId)
+
+        val datedQuery = runtime.handle(AssistantRequest("昨天收入", "test-session"))
+        assertEquals(AssistantOperation.QUERY_PERIOD_REPORT, datedQuery.operation)
+        assertEquals(NextStep.PROPOSE_SKILL, datedQuery.decision.nextStep)
 
         val denied = runtime.handle(AssistantRequest("回到桌面", "test-session"))
         assertEquals(AssistantOperation.APP_TO_BACKGROUND, denied.operation)
