@@ -68,6 +68,8 @@ internal class VoiceAssistantCore {
                     com.city16011.localai.AssistantOperation.SHOW_REPORT,
                     com.city16011.localai.AssistantOperation.SHOW_COMPLETED,
                     com.city16011.localai.AssistantOperation.SHOW_SETTINGS,
+                    com.city16011.localai.AssistantOperation.EXPAND_ACTIVE_ORDERS,
+                    com.city16011.localai.AssistantOperation.COLLAPSE_ACTIVE_ORDERS,
                     com.city16011.localai.AssistantOperation.SHOW_DIAGNOSTIC_REPORT,
                     com.city16011.localai.AssistantOperation.SHOW_FLOATING_BALL,
                     com.city16011.localai.AssistantOperation.HIDE_FLOATING_BALL,
@@ -112,7 +114,8 @@ internal class VoiceAssistantCore {
                     com.city16011.localai.AssistantOperation.OPEN_LAW_CONFIG_EDITOR,
                     com.city16011.localai.AssistantOperation.OPEN_TIRE_PRESSURE_EDITOR,
                     com.city16011.localai.AssistantOperation.OPEN_TOTAL_INCOME_EDITOR,
-                    com.city16011.localai.AssistantOperation.OPEN_BIWEEKLY_DRAWER
+                    com.city16011.localai.AssistantOperation.OPEN_BIWEEKLY_DRAWER,
+                    com.city16011.localai.AssistantOperation.OPEN_BIWEEKLY_SETTLEMENT_EDITOR
                 ),
                 version = 1,
                 description = "開啟既有設定與統計編輯介面",
@@ -294,6 +297,8 @@ internal class VoiceAssistantCore {
                         com.city16011.localai.AssistantOperation.SHOW_REPORT to "app_navigation",
                         com.city16011.localai.AssistantOperation.SHOW_COMPLETED to "app_navigation",
                         com.city16011.localai.AssistantOperation.SHOW_SETTINGS to "app_navigation",
+                        com.city16011.localai.AssistantOperation.EXPAND_ACTIVE_ORDERS to "app_navigation",
+                        com.city16011.localai.AssistantOperation.COLLAPSE_ACTIVE_ORDERS to "app_navigation",
                         com.city16011.localai.AssistantOperation.SHOW_DIAGNOSTIC_REPORT to "app_navigation",
                         com.city16011.localai.AssistantOperation.SHOW_FLOATING_BALL to "app_navigation",
                         com.city16011.localai.AssistantOperation.HIDE_FLOATING_BALL to "app_navigation",
@@ -307,7 +312,8 @@ internal class VoiceAssistantCore {
                         com.city16011.localai.AssistantOperation.OPEN_LAW_CONFIG_EDITOR to "app_settings_controls",
                         com.city16011.localai.AssistantOperation.OPEN_TIRE_PRESSURE_EDITOR to "app_settings_controls",
                         com.city16011.localai.AssistantOperation.OPEN_TOTAL_INCOME_EDITOR to "app_settings_controls",
-                        com.city16011.localai.AssistantOperation.OPEN_BIWEEKLY_DRAWER to "app_settings_controls"
+                        com.city16011.localai.AssistantOperation.OPEN_BIWEEKLY_DRAWER to "app_settings_controls",
+                        com.city16011.localai.AssistantOperation.OPEN_BIWEEKLY_SETTLEMENT_EDITOR to "app_settings_controls"
                     )
                     val unmappedOperations = expectedOperations.filter { (operation, skillId) ->
                         registry.matchForOperation(operation, APP_GRANTED_CAPABILITIES, APP_GRANTED_PERMISSIONS).skill?.id != skillId
