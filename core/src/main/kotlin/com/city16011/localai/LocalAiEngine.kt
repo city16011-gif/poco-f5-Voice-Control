@@ -396,7 +396,7 @@ class LocalAiEngine(
 
     fun parseReportPeriod(input: String): ReportPeriod? {
         val command = normalize(input)
-        if (!isPeriodReportQuery(command)) return null
+        if (!isPeriodReportQuery(command) && !isPeriodReportOpenRequest(command)) return null
         return when {
             listOf("上週", "上周", "上禮拜", "上個禮拜").any(command::contains) -> ReportPeriod.LAST_WEEK
             command.contains("上個月") -> ReportPeriod.LAST_MONTH
