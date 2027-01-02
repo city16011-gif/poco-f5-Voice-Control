@@ -146,6 +146,8 @@ internal class VoiceAssistantCore {
 
     fun parseOrderOrdinal(text: String): Int? = runtime.parseOrderOrdinal(text)
 
+    fun parseCompletedOrderDetail(text: String) = runtime.parseCompletedOrderDetail(text)
+
     fun parseCompletedDate(text: String, nowEpochMs: Long): String? = runtime.parseCompletedDate(text, nowEpochMs)
 
     fun observeOcrOrder(
