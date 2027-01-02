@@ -683,7 +683,7 @@ class OverlayService : Service() {
         }
     }
 
-    private fun todayStatsReply(question: String): String {
+    private fun todayStatsReply(query: com.city16011.localai.ParsedPeriodReportQuery): String {
         val now = System.currentTimeMillis()
         val todayStart = Calendar.getInstance(Locale.TAIWAN).apply {
             timeInMillis = now
@@ -697,8 +697,8 @@ class OverlayService : Service() {
         val periodName: String
         val start: Long
         val end: Long
-        when {
-            question.contains("上週") || question.contains("上周") -> {
+        when (query.period) {
+            com.city16011.localai.ReportPeriod.LAST_WEEK -> {
                 periodName = "上週"
                 val thisWeekStart = Calendar.getInstance(Locale.TAIWAN).apply {
                     timeInMillis = todayStart
@@ -707,7 +707,7 @@ class OverlayService : Service() {
                 start = thisWeekStart - 7L * 24L * 60L * 60L * 1000L
                 end = thisWeekStart
             }
-            question.contains("雙週") || question.contains("雙周") || question.contains("兩週") || question.contains("兩周") -> {
+            com.city16011.localai.ReportPeriod.BIWEEK -> {
                 periodName = "雙週"
                 val anchor = Calendar.getInstance(Locale.TAIWAN).apply {
                     set(2026, Calendar.DECEMBER, 21, 4, 0, 0)
@@ -718,7 +718,7 @@ class OverlayService : Service() {
                 start = anchor + periodIndex * 14L * 24L * 60L * 60L * 1000L
                 end = start + 14L * 24L * 60L * 60L * 1000L
             }
-            question.contains("本月") -> {
+            com.city16011.localai.ReportPeriod.THIS_MONTH -> {
                 periodName = "本月"
                 start = Calendar.getInstance(Locale.TAIWAN).apply {
                     timeInMillis = System.currentTimeMillis()
@@ -733,7 +733,7 @@ class OverlayService : Service() {
                     add(Calendar.MONTH, 1)
                 }.timeInMillis
             }
-            question.contains("本週") || question.contains("本周") -> {
+            com.city16011.localai.ReportPeriod.THIS_WEEK -> {
                 periodName = "本週"
                 start = Calendar.getInstance(Locale.TAIWAN).apply {
                     timeInMillis = todayStart
@@ -741,7 +741,7 @@ class OverlayService : Service() {
                 }.timeInMillis
                 end = start + 7L * 24L * 60L * 60L * 1000L
             }
-            else -> {
+            com.city16011.localai.ReportPeriod.TODAY -> {
                 periodName = "今日"
                 start = todayStart
                 end = start + 24L * 60L * 60L * 1000L
@@ -753,7 +753,7 @@ class OverlayService : Service() {
             it.isCompleted && !it.isCancelled && timestamp >= start && timestamp < end
         }
         val config = store.getLawConfig()
-        val snapshot = if (periodName == "上週") store.getLastWeekStatsSnapshot() else null
+        val snapshot = if (query.period == com.city16011.localai.ReportPeriod.LAST_WEEK) store.getLastWeekStatsSnapshot() else null
         val stats = DiffEngine.summarize(orders, config)
         val diff = snapshot?.totalLawDiff ?: orders.sumOf { order ->
             val groupCount = orders.count {
@@ -762,7 +762,7 @@ class OverlayService : Service() {
             DiffEngine.calcOrderLawDiff(order, config, now, groupCount)
         }
         val workMs = snapshot?.totalWorkDurationMs ?: orders.sumOf { DiffEngine.calcOrderServiceDurationMs(it, now) }
-        val minutes = workMs / 60000L
+        val minutes = workMs / 60_000L
         val bonus = snapshot?.totalBonus
             ?: orders.sumOf { it.bonusAmount?.takeIf { amount -> amount > 0.0 } ?: 0.0 }
         val grossFare = snapshot?.grossFare ?: stats.grossFare
@@ -770,31 +770,46 @@ class OverlayService : Service() {
         val orderCount = snapshot?.orderCount ?: stats.orderCount
         val totalKm = stats.totalKm
         val perKm = snapshot?.averagePerKm ?: if (totalKm > 0.0) grossFare / totalKm else 0.0
-        val income = snapshot?.totalIncome ?: if (periodName == "上週" || periodName == "本月") {
+        val income = snapshot?.totalIncome ?: if (
+            query.period == com.city16011.localai.ReportPeriod.LAST_WEEK ||
+            query.period == com.city16011.localai.ReportPeriod.THIS_MONTH
+        ) {
             orders.sumOf { it.fare - it.cashCollected }
         } else {
             store.getCumulativeTotalIncome(now)
         }
         val threshold = config.kmGreenThreshold
+        val averageFare = if (orderCount > 0) grossFare / orderCount else 0.0
+        val workHours = workMs / 3_600_000.0
+        val averageHourly = if (workHours > 0.0) grossFare / workHours else 0.0
 
-        return when {
-            question.contains("差額") || question.contains("專法") ->
-                "今天" + "專法差額" + formatMoney(diff) + "元。"
-            question.contains("現金") -> periodName + "收了" + formatMoney(cash) + "元現金。"
-            question.contains("加成") || question.contains("獎勵") || question.contains("小費") ->
+        return when (query.metric) {
+            com.city16011.localai.ReportMetric.LAW_DIFF ->
+                periodName + "專法差額" + formatMoney(diff) + "元。"
+            com.city16011.localai.ReportMetric.CASH ->
+                periodName + "收了" + formatMoney(cash) + "元現金。"
+            com.city16011.localai.ReportMetric.BONUS ->
                 periodName + "加成、小費和獎勵總共" + formatMoney(bonus) + "元。"
-            question.contains("每公里") || question.contains("公里") || question.contains("18") ->
+            com.city16011.localai.ReportMetric.RATE_PER_KM,
+            com.city16011.localai.ReportMetric.DISTANCE ->
                 periodName + "平均一公里" + String.format(Locale.TAIWAN, "%.1f", perKm) + "元，" +
                     if (perKm >= threshold) "有達到目標。" else "還沒達到目標。"
-            question.contains("分鐘") || question.contains("時間") || question.contains("多久") ->
+            com.city16011.localai.ReportMetric.WORK_DURATION ->
                 periodName + "累計接單時間大約" + minutes + "分鐘。"
-            question.contains("幾單") || question.contains("幾筆") || question.contains("單數") || question.contains("接單") ->
+            com.city16011.localai.ReportMetric.ORDER_COUNT ->
                 periodName + "目前完成" + orderCount + "單。"
-            question.contains("完成收入") || question.contains("跑單收入") ->
+            com.city16011.localai.ReportMetric.GROSS_FARE ->
                 periodName + "跑單總金額是" + formatMoney(grossFare) + "元。"
-            question.contains("收入") || question.contains("賺") || question.contains("多少錢") ->
+            com.city16011.localai.ReportMetric.AVERAGE_FARE ->
+                periodName + "平均每單" + formatMoney(averageFare) + "元。"
+            com.city16011.localai.ReportMetric.AVERAGE_HOURLY ->
+                periodName + "平均時薪" + formatMoney(averageHourly) + "元。"
+            com.city16011.localai.ReportMetric.TOTAL_INCOME ->
                 periodName + "目前收入是" + formatMoney(income) + "元。"
-            else -> periodName + "完成" + orderCount + "單，總金額" + formatMoney(grossFare) + "元。"
+            com.city16011.localai.ReportMetric.FULL_REPORT ->
+                periodName + "完成" + orderCount + "單，總金額" + formatMoney(grossFare) +
+                    "元，收入" + formatMoney(income) + "元，現金" + formatMoney(cash) +
+                    "元，接單時間" + minutes + "分鐘，專法差額" + formatMoney(diff) + "元。"
         }
     }
 
@@ -909,7 +924,9 @@ class OverlayService : Service() {
                 return true
             }
             com.city16011.localai.AssistantOperation.QUERY_CASH_STATS -> {
-                val reply = reportQuery?.let(::dateReportReply) ?: todayStatsReply(utterance)
+                val periodQuery = voiceAssistantCore?.parsePeriodReportQuery(utterance, System.currentTimeMillis())
+                val reply = reportQuery?.let(::dateReportReply) ?: periodQuery?.let(::todayStatsReply)
+                    ?: "這個沒設定。"
                 speakAiMessage(reply, continueConversation = true)
                 return true
             }
@@ -925,7 +942,8 @@ class OverlayService : Service() {
             }
             com.city16011.localai.AssistantOperation.PREPARE_CASH_WRITE -> return false
             com.city16011.localai.AssistantOperation.QUERY_PERIOD_REPORT -> {
-                speakAiMessage(todayStatsReply(utterance), continueConversation = true)
+                val periodQuery = voiceAssistantCore?.parsePeriodReportQuery(utterance, System.currentTimeMillis())
+                speakAiMessage(periodQuery?.let(::todayStatsReply) ?: "這個沒設定。", continueConversation = true)
                 return true
             }
             com.city16011.localai.AssistantOperation.DENY_ORDER_MUTATION,
