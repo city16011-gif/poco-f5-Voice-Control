@@ -17,6 +17,23 @@ class LocalAiEngineTest {
     }
 
     @Test
+    fun recognizesNaturalVoiceCommandsToSendAppToBackground() {
+        val engine = LocalAiEngine()
+        listOf(
+            "回到桌面",
+            "回手機主畫面",
+            "把外送助手退到背景",
+            "最小化外送助手"
+        ).forEach { phrase ->
+            assertEquals(AssistantOperation.APP_TO_BACKGROUND, engine.process(phrase).operation, phrase)
+        }
+        assertEquals(
+            AssistantOperation.APP_TO_FOREGROUND,
+            engine.process("打開外送助手").operation
+        )
+    }
+
+    @Test
     fun recognizesExplicitWholeAppSelfDiagnosticRequest() {
         val engine = LocalAiEngine()
         val spokenSelfCheck = engine.process("助手自檢")
