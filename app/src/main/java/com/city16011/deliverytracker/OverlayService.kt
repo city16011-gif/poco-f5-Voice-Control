@@ -100,6 +100,7 @@ class OverlayService : Service() {
     private var bluetoothScoStarted = false
     private var voiceRouteAwaitingTts = false
     private var pendingAiSpeech: String? = null
+    private var pendingAiSpeechContinueConversation = false
     private var aiSpeechActive = false
     @Volatile private var speechPulseAtMs = 0L
     @Volatile private var speechPulseStrength = 0f
@@ -1497,9 +1498,11 @@ class OverlayService : Service() {
                     languageResult != TextToSpeech.LANG_NOT_SUPPORTED
                 textToSpeech?.setSpeechRate(1.0f)
                 if (ttsReady) {
-                    pendingAiSpeech?.also {
+                    pendingAiSpeech?.also { message ->
+                        val continueConversation = pendingAiSpeechContinueConversation
                         pendingAiSpeech = null
-                        speakAiMessage(it)
+                        pendingAiSpeechContinueConversation = false
+                        speakAiMessage(message, continueConversation)
                     }
                 }
             }
@@ -1507,7 +1510,11 @@ class OverlayService : Service() {
     }
 
     private fun speakAiMessage(message: String, continueConversation: Boolean = false) {
-        if (!ttsReady || textToSpeech == null) { pendingAiSpeech = message; return }
+        if (!ttsReady || textToSpeech == null) {
+            pendingAiSpeech = message
+            pendingAiSpeechContinueConversation = continueConversation
+            return
+        }
         textToSpeech?.setAudioAttributes(android.media.AudioAttributes.Builder()
             .setUsage(if (bluetoothScoStarted && voiceRouteAwaitingTts) android.media.AudioAttributes.USAGE_VOICE_COMMUNICATION else android.media.AudioAttributes.USAGE_MEDIA)
             .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build())
