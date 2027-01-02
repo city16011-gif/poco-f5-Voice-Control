@@ -951,7 +951,8 @@ class OverlayService : Service() {
     /** New core selects the operation; this adapter invokes existing APP capabilities. */
     private fun dispatchCoreOperation(
         operation: com.city16011.localai.AssistantOperation?,
-        utterance: String
+        utterance: String,
+        hasAmount: Boolean
     ): Boolean {
         when (operation) {
             com.city16011.localai.AssistantOperation.QUERY_COMPLETED_ORDERS -> {
@@ -966,6 +967,7 @@ class OverlayService : Service() {
                 return true
             }
             com.city16011.localai.AssistantOperation.QUERY_CASH_STATS -> {
+                if (hasAmount) return false
                 speakAiMessage(todayStatsReply(utterance), continueConversation = true)
                 return true
             }
@@ -1150,7 +1152,7 @@ class OverlayService : Service() {
         }
 
         // The new core selects the APP operation; existing host APIs perform the navigation.
-        if (dispatchCoreOperation(semantic?.operation, rawText)) return
+        if (dispatchCoreOperation(semantic?.operation, rawText, extractVoiceAmount(text) != null)) return
 
         val amount = extractVoiceAmount(text)
         val rangePeriodQuery = listOf("本週", "本周", "上週", "上周", "本月", "雙週", "雙周", "兩週", "兩周").any(text::contains)
