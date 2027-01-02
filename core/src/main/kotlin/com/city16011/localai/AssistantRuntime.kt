@@ -169,7 +169,7 @@ class AssistantRuntime(
         if (fare <= 0.0 || distanceKm <= 0.0 || (ocrMinutes != null && ocrMinutes <= 0.0)) {
             warnings.add("這筆訂單的車資、公里或時間有欄位未完整辨識，請確認懸浮卡片")
         }
-        if (warnings.isEmpty() || !announcedCashOrderIds.add(orderId)) return null
+        if (warnings.isEmpty() || !announcedOcrOrderIds.add(orderId)) return null
         return warnings.joinToString("。") + "。"
     }
 
@@ -225,7 +225,7 @@ class AssistantRuntime(
         reportQueryParser.clearContext()
         pendingCompletedDate = null
         pendingCompletedDateAtMs = 0L
-        announcedCashOrderIds.clear()
+        announcedOcrOrderIds.clear()
         actionSafetyGate.cancel()
         activeSessionId = null
     }
