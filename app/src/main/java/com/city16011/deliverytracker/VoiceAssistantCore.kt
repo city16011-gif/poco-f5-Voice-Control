@@ -122,6 +122,10 @@ internal class VoiceAssistantCore {
 
     fun parseCompletedDate(text: String, nowEpochMs: Long): String? = runtime.parseCompletedDate(text, nowEpochMs)
 
+    fun rememberCompletedDate(date: String, nowEpochMs: Long) = runtime.rememberCompletedDate(date, nowEpochMs)
+
+    fun resolveCompletedOrderFollowUp(text: String, nowEpochMs: Long) = runtime.resolveCompletedOrderFollowUp(text, nowEpochMs)
+
     /** New core extracts report intent/date; APP host performs read-only data access. */
     fun parseReportQuery(text: String, nowEpochMs: Long): ParsedReportQuery? =
         runtime.parseReportQuery(text, nowEpochMs)
