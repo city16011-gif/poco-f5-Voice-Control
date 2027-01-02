@@ -53,7 +53,7 @@ class AssistantRuntime(
         conversationState.remember(request.text)
         val result = engine.process(request.text)
         val operation = result.operation ?: if (
-            (result.intent == Intent.QUESTION || result.intent == Intent.COMMAND) && reportQueryParser.parse(request.text) != null
+            (result.intent == Intent.QUESTION || result.intent == Intent.COMMAND || result.intent == Intent.FOLLOW_UP) && reportQueryParser.parse(request.text) != null
         ) AssistantOperation.QUERY_PERIOD_REPORT else null
         val restrictedOperation = operation != null && operation in setOf(
             AssistantOperation.APP_TO_BACKGROUND,
@@ -63,7 +63,7 @@ class AssistantRuntime(
         )
         val match = if (result.intent == Intent.COMMAND && operation != null && !restrictedOperation) {
             skillRegistry.matchForOperation(operation, capabilities, grantedPermissions)
-        } else if ((result.intent == Intent.QUESTION || result.intent == Intent.COMMAND) && operation == AssistantOperation.QUERY_PERIOD_REPORT) {
+        } else if ((result.intent == Intent.QUESTION || result.intent == Intent.COMMAND || result.intent == Intent.FOLLOW_UP) && operation == AssistantOperation.QUERY_PERIOD_REPORT) {
             skillRegistry.matchForOperation(operation, capabilities, grantedPermissions)
         } else {
             SkillMatch(null)
