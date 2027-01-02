@@ -364,6 +364,7 @@ class LocalAiEngine(
             AssistantOperation.APP_TO_FOREGROUND -> "開啟 APP"
             AssistantOperation.QUERY_COMPLETED_ORDERS -> "完成訂單查詢"
             AssistantOperation.QUERY_TODAY_ORDERS -> "今日全部訂單查詢"
+            AssistantOperation.QUERY_ORDER_DETAILS -> "訂單明細欄位查詢"
             AssistantOperation.QUERY_ACTIVE_ORDERS -> "進行中訂單查詢"
             AssistantOperation.QUERY_CASH_STATS -> "現金統計查詢"
             AssistantOperation.QUERY_TIRE_PRESSURE -> "胎壓查詢"
