@@ -849,6 +849,16 @@ class OverlayService : Service() {
         }
     }
 
+    private fun activeOrdersReply(): String {
+        val orders = store.getActiveOrders()
+        if (orders.isEmpty()) return "目前沒有進行中的訂單。"
+        val details = orders.mapIndexed { index, order ->
+            val elapsed = if (order.timerStartedAtMs > 0L) formatElapsed(order.timerStartedAtMs) else "尚未開始計時"
+            "第${index + 1}筆，車資${formatMoney(order.fare)}元，${String.format(Locale.TAIWAN, "%.1f", order.distanceKm)}公里，已接單$elapsed"
+        }
+        return "目前進行中共${orders.size}筆。" + details.joinToString("；") + "。"
+    }
+
     private fun todayAllOrdersReply(): String {
         val dayKey = SimpleDateFormat("yyyy-MM-dd", Locale.TAIWAN)
             .format(java.util.Date(System.currentTimeMillis() - 4L * 60L * 60L * 1000L))
@@ -1243,6 +1253,10 @@ class OverlayService : Service() {
             }
             com.city16011.localai.AssistantOperation.QUERY_TODAY_ORDERS -> {
                 speakAiMessage(todayAllOrdersReply(), continueConversation = true)
+                return true
+            }
+            com.city16011.localai.AssistantOperation.QUERY_ACTIVE_ORDERS -> {
+                speakAiMessage(activeOrdersReply(), continueConversation = true)
                 return true
             }
             com.city16011.localai.AssistantOperation.QUERY_COMPLETED_ORDERS -> {
