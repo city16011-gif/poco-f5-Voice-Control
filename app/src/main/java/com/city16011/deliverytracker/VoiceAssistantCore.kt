@@ -119,6 +119,22 @@ internal class VoiceAssistantCore {
                         message = if (passed) "禁止語音修改訂單狀態的防護正常" else "訂單狀態修改防護測試未通過",
                         remediationHint = "檢查核心禁止操作與權限邊界。"
                     )
+                },
+                DiagnosticCheck {
+                    val probe = LocalAiEngine(maxContext = 2)
+                    val lastWeek = probe.parseReportPeriod("上個禮拜平均每公里") ==
+                        com.city16011.localai.ReportPeriod.LAST_WEEK
+                    val lastMonth = probe.parseReportPeriod("上個月收入") ==
+                        com.city16011.localai.ReportPeriod.LAST_MONTH
+                    val detail = probe.parseCompletedOrderDetail("查第2筆專法差額") ==
+                        com.city16011.localai.CompletedOrderDetail.LAW_DIFF
+                    val passed = lastWeek && lastMonth && detail
+                    DiagnosticItem(
+                        id = "local_ai_report_periods",
+                        status = if (passed) DiagnosticStatus.PASS else DiagnosticStatus.FAIL,
+                        message = if (passed) "週報、月報與完成單細項解析正常" else "統計期間或完成單細項解析測試未通過",
+                        remediationHint = "檢查核心統計期間、指標與完成單細項語意。"
+                    )
                 }
             )
         ),
