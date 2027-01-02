@@ -706,8 +706,9 @@ class MainActivity : AppCompatActivity() {
             selectedCalendarDate = completedDate
             currentTab = 2
             val ordinal = sourceIntent.getIntExtra(OverlayService.EXTRA_VOICE_COMPLETED_ORDINAL, 0)
+            val completedOrders = store.getCompletedOrdersByDate(completedDate)
             expandedCompletedOrderId = if (ordinal > 0) {
-                store.getCompletedOrdersByDate(completedDate).getOrNull(ordinal - 1)?.orderId.orEmpty()
+                completedOrders.getOrNull(completedOrders.size - ordinal)?.orderId.orEmpty()
             } else ""
             getSharedPreferences("voice_completed_selection", MODE_PRIVATE).edit()
                 .putString("date", selectedCalendarDate)
