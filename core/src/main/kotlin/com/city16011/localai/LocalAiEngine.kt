@@ -345,7 +345,8 @@ class LocalAiEngine(
             (OP_QUERY_COMPLETED_ORDERS.any(command::contains) || isCompletedOrderQuery(command)) ->
                 AssistantOperation.QUERY_COMPLETED_ORDERS
             isCashWriteRequest(command, hasQuestionPunctuation = false) -> AssistantOperation.PREPARE_CASH_WRITE
-            isPeriodReportQuery(command) -> AssistantOperation.QUERY_PERIOD_REPORT
+            isPeriodReportQuery(command) || isPeriodReportOpenRequest(command) ->
+                AssistantOperation.QUERY_PERIOD_REPORT
             isCashStatsQuery(command) -> AssistantOperation.QUERY_CASH_STATS
             isTirePressureQuery(command) -> AssistantOperation.QUERY_TIRE_PRESSURE
             isOrderMutationRequest(command) -> AssistantOperation.DENY_ORDER_MUTATION
@@ -406,11 +407,21 @@ class LocalAiEngine(
         }
     }
 
+    private fun isPeriodReportOpenRequest(command: String): Boolean {
+        val hasPeriod = listOf(
+            "本週", "本周", "這週", "這周", "這禮拜", "本禮拜",
+            "上週", "上周", "上禮拜", "上個禮拜", "本月", "這個月", "上個月",
+            "今天", "今日"
+        ).any(command::contains)
+        val asksToOpenOrView = listOf("開", "打開", "開啟", "看", "查看", "查", "顯示", "進入").any(command::startsWith)
+        return hasPeriod && asksToOpenOrView
+    }
+
     private fun isPeriodReportQuery(command: String): Boolean {
         val hasPeriod = listOf(
             "本週", "本周", "這週", "這周", "這禮拜", "本禮拜",
             "上週", "上周", "上禮拜", "上個禮拜", "本月", "這個月", "上個月",
-            "雙週", "雙周", "兩週", "兩周"
+            "雙週", "雙周", "兩週", "兩周", "今天", "今日"
         )
             .any(command::contains)
         if (!hasPeriod) return false
