@@ -388,16 +388,20 @@ class LocalAiEngine(
         val command = normalize(input)
         if (!isPeriodReportQuery(command)) return null
         return when {
-            command.contains("上週") || command.contains("上周") -> ReportPeriod.LAST_WEEK
+            listOf("上週", "上周", "上禮拜", "上個禮拜").any(command::contains) -> ReportPeriod.LAST_WEEK
             listOf("雙週", "雙周", "兩週", "兩周").any(command::contains) -> ReportPeriod.BIWEEK
-            command.contains("本月") -> ReportPeriod.THIS_MONTH
-            command.contains("本週") || command.contains("本周") -> ReportPeriod.THIS_WEEK
+            listOf("本月", "這個月", "上個月").any(command::contains) -> ReportPeriod.THIS_MONTH
+            listOf("本週", "本周", "這週", "這周", "這禮拜", "本禮拜").any(command::contains) -> ReportPeriod.THIS_WEEK
             else -> ReportPeriod.TODAY
         }
     }
 
     private fun isPeriodReportQuery(command: String): Boolean {
-        val hasPeriod = listOf("本週", "本周", "上週", "上周", "本月", "雙週", "雙周", "兩週", "兩周")
+        val hasPeriod = listOf(
+            "本週", "本周", "這週", "這周", "這禮拜", "本禮拜",
+            "上週", "上周", "上禮拜", "上個禮拜", "本月", "這個月", "上個月",
+            "雙週", "雙周", "兩週", "兩周"
+        )
             .any(command::contains)
         if (!hasPeriod) return false
         return listOf("收入", "賺", "多少", "統計", "幾單", "幾筆", "單數", "接單", "公里", "里程", "時間", "工時", "現金", "加成", "獎勵", "小費", "差額", "每公里", "平均", "多久", "報表")
