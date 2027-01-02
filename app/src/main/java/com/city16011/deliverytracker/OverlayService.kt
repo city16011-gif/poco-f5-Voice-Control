@@ -995,7 +995,34 @@ class OverlayService : Service() {
     }
 
     /** New core owns intent selection; this adapter only invokes existing APP navigation. */
-    private fun dispatchCoreOperation(operation: com.city16011.localai.AssistantOperation?): Boolean {
+    private fun dispatchCoreOperation(
+        operation: com.city16011.localai.AssistantOperation?,
+        utterance: String
+    ): Boolean {
+        when (operation) {
+            com.city16011.localai.AssistantOperation.QUERY_COMPLETED_ORDERS -> {
+                val queryDate = parseCompletedDate(utterance) ?: SimpleDateFormat("yyyy-MM-dd", Locale.TAIWAN)
+                    .format(java.util.Date(System.currentTimeMillis() - 4L * 60L * 60L * 1000L))
+                val ordinal = extractCashOrdinal(utterance)
+                if (ordinal != null) {
+                    speakAiMessage(completedOrderReply(utterance, queryDate), continueConversation = true)
+                } else {
+                    speakAiMessage(completedDateSummaryReply(queryDate), continueConversation = true)
+                }
+                return true
+            }
+            com.city16011.localai.AssistantOperation.QUERY_CASH_STATS -> {
+                speakAiMessage(todayStatsReply(utterance), continueConversation = true)
+                return true
+            }
+            com.city16011.localai.AssistantOperation.QUERY_TIRE_PRESSURE -> {
+                val tire = TirePressurePrefs.load(this)
+                val sensor = if (tire.sensorBound) "目前以感測器讀值為準。" else "目前尚未接上胎壓感測器，先以手動基準值為準。"
+                speakAiMessage("前輪基準" + formatMoney(tire.front) + tire.unit + "，後輪基準" + formatMoney(tire.rear) + tire.unit + "。" + sensor, continueConversation = true)
+                return true
+            }
+            else -> Unit
+        }
         val targetTab = when (operation) {
             com.city16011.localai.AssistantOperation.SHOW_HOME -> 0
             com.city16011.localai.AssistantOperation.SHOW_REPORT -> 1
@@ -1137,16 +1164,10 @@ class OverlayService : Service() {
         }
 
         // The new core selects the APP operation; existing host APIs perform the navigation.
-        if (dispatchCoreOperation(semantic?.operation)) return
+        if (dispatchCoreOperation(semantic?.operation, rawText)) return
 
         if (text.contains("備份") && !text.contains("還原")) {
             speakAiMessage("這個沒設定。", continueConversation = true)
-            return
-        }
-        if (text.contains("胎壓")) {
-            val tire = TirePressurePrefs.load(this)
-            val sensor = if (tire.sensorBound) "目前以感測器讀值為準。" else "目前尚未接上胎壓感測器，先以手動基準值為準。"
-            speakAiMessage("前輪基準" + formatMoney(tire.front) + tire.unit + "，後輪基準" + formatMoney(tire.rear) + tire.unit + "。" + sensor, continueConversation = true)
             return
         }
         val completedOrdinal = extractCashOrdinal(text)
@@ -1164,21 +1185,6 @@ class OverlayService : Service() {
             pendingCompletedDateAtMs = 0L
         }
 
-        val asksForCompletedOrders = listOf(
-            "查", "看", "報", "念", "讀", "列出", "我要訂單", "訂單資料", "完成單", "完成訂單"
-        ).any(text::contains) && (text.contains("訂單") || text.contains("完成") || parseCompletedDate(text) != null)
-        if (asksForCompletedOrders) {
-            // 沒有明確日期時一律查 Uber 今日，不沿用上次選過的日期。
-            val queryDate = parseCompletedDate(text) ?: SimpleDateFormat("yyyy-MM-dd", Locale.TAIWAN)
-                .format(java.util.Date(System.currentTimeMillis() - 4L * 60L * 60L * 1000L))
-            if (completedOrdinal != null) {
-                speakAiMessage(completedOrderReply(text, queryDate), continueConversation = true)
-            } else {
-                speakAiMessage(completedDateSummaryReply(queryDate), continueConversation = true)
-            }
-            return
-        }
-        if (handleVoiceNavigation(text)) return
 
         if (text.contains("重設時間") || text.contains("重置時間") ||
             text.contains("重設時間戳") || text.contains("重置時間戳")
@@ -1219,10 +1225,6 @@ class OverlayService : Service() {
         } else null
         if (reportQuery != null) {
             speakAiMessage(dateReportReply(reportQuery), continueConversation = true)
-            return
-        }
-        if (text.contains("現金") && amount == null) {
-            speakAiMessage(todayStatsReply(text), continueConversation = true)
             return
         }
         val statsKeywords = listOf("收入", "賺", "差額", "幾單", "幾筆", "單數", "接單", "公里", "每公里", "時間", "分鐘", "多久", "加成", "獎勵", "小費", "統計", "本週", "本周", "本月", "上週", "上周", "雙週", "雙周", "兩週", "兩周")
