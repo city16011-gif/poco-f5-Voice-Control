@@ -983,6 +983,7 @@ class OverlayService : Service() {
                 )
                 return true
             }
+            com.city16011.localai.AssistantOperation.PREPARE_CASH_WRITE -> return false
             else -> Unit
         }
 
@@ -1219,16 +1220,26 @@ class OverlayService : Service() {
             speakAiMessage(todayStatsReply(text), continueConversation = true)
             return
         }
-        if (amount != null) {
+        if (semantic?.proposedSkillId == "cash_write" &&
+            semantic.operation == com.city16011.localai.AssistantOperation.PREPARE_CASH_WRITE
+        ) {
+            if (amount == null) {
+                speakAiMessage("要填哪一筆現金單、金額是多少？", continueConversation = true)
+                return
+            }
             val cashOrders = store.getActiveOrders().filter { it.hasCashPayment || it.cashCollected > 0.0 }
             if (cashOrders.isEmpty()) {
                 speakAiMessage("現在沒有需要補填現金的訂單喔。", continueConversation = true)
                 return
             }
             val ordinal = extractCashOrdinal(text)
-            val index = when { ordinal != null -> ordinal - 1; cashOrders.size == 1 -> 0; else -> -1 }
+            if (ordinal == null) {
+                speakAiMessage("你要指定第幾筆現金單？我先不猜是哪一筆。", continueConversation = true)
+                return
+            }
+            val index = ordinal - 1
             if (index < 0) {
-                speakAiMessage("現在有" + cashOrders.size + "筆現金單。你要填第幾筆、金額是多少？", continueConversation = true)
+                speakAiMessage("第幾筆現金單的編號不正確。", continueConversation = true)
                 return
             }
             val order = cashOrders.getOrNull(index)
