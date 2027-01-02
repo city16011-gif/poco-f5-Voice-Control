@@ -80,6 +80,8 @@ class OverlayService : Service() {
     private var speechRecognizer: SpeechRecognizer? = null
     private var voiceCaptureActive = false
     private var voiceRestartAttempts = 0
+    private var voiceColdStartRetryUsed = false
+    private var voiceStartAttemptAtMs = 0L
     private var voiceConversationActive = false
     private var voiceSpeechDetected = false
     private var voiceIdleDeadlineMs = 0L
@@ -556,6 +558,7 @@ class OverlayService : Service() {
             }
             voiceConversationActive = true; voiceSpeechDetected = false; voiceIdleDeadlineMs = 0L
             voiceRestartAttempts = 0
+            voiceColdStartRetryUsed = false
             // 冷啟動或服務重建後，若前景麥克風資格尚未成功建立，
             // 在使用者實際雙擊懸浮球時再補做一次升級，避免直接啟動辨識器後立刻被系統中止。
             promoteMicrophoneForegroundIfEligible()
@@ -1144,9 +1147,8 @@ class OverlayService : Service() {
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
             endVoiceConversation(); speakAiMessage("目前手機沒有可用的語音辨識服務。"); return
         }
-        if (!keepAudioRoute || voiceAudioManager == null) prepareVoiceAudioRoute()
-        // 先顯示收音狀態，不必等辨識服務回報 onReadyForSpeech。
-        if (isIdleZeroBall()) startVoiceBall() else if (hasBallData()) startSquareVoiceFrame()
+        // 第一順位固定使用手機內建麥克風；只有首次啟動快速失敗時，才嘗試藍牙安全帽。
+        if (!keepAudioRoute) releaseVoiceAudioRoute()
         val routedToBluetooth = bluetoothScoStarted
         val recognizer = runCatching {
             if (!routedToBluetooth && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SpeechRecognizer.isOnDeviceRecognitionAvailable(this))
@@ -1200,9 +1202,26 @@ class OverlayService : Service() {
             override fun onError(error: Int) {
                 if (speechRecognizer !== recognizer || !voiceConversationActive) return
                 val hadSpeech = voiceSpeechDetected
-                Log.w("VoiceCapture", "SpeechRecognizer error=$error, retry=$voiceRestartAttempts")
+                val elapsedSinceStart = android.os.SystemClock.elapsedRealtime() - voiceStartAttemptAtMs
+                Log.w("VoiceCapture", "SpeechRecognizer error=$error, retry=$voiceRestartAttempts, elapsed=${elapsedSinceStart}ms")
                 stopSpeechRecognizerOnly()
                 voiceSpeechDetected = false
+                val coldStartError = error == SpeechRecognizer.ERROR_CLIENT ||
+                    error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY || error == SpeechRecognizer.ERROR_NETWORK
+                if (coldStartError && elapsedSinceStart in 0..500L) {
+                    if (!voiceColdStartRetryUsed && voiceConversationActive) {
+                        voiceColdStartRetryUsed = true
+                        // 手機麥克風首次啟動失敗後，第二順位才嘗試可用的藍牙安全帽；沒有藍牙就仍用手機麥克風。
+                        prepareVoiceAudioRoute()
+                        handler.postDelayed({
+                            if (voiceConversationActive && !voiceCaptureActive) startVoiceCapture(true, false)
+                        }, 250L)
+                    } else {
+                        endVoiceConversation()
+                        speakAiMessage("語音監聽中斷，錯誤碼：$error")
+                    }
+                    return
+                }
                 val transientError = error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY ||
                     error == SpeechRecognizer.ERROR_CLIENT ||
                     error == SpeechRecognizer.ERROR_SERVER ||
@@ -1229,12 +1248,16 @@ class OverlayService : Service() {
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2_500L)
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1_800L)
         }
-        runCatching { recognizer.startListening(request); scheduleVoiceIdleTimeout(resetIdleTimeout) }
+        runCatching {
+            voiceStartAttemptAtMs = android.os.SystemClock.elapsedRealtime()
+            recognizer.startListening(request)
+            scheduleVoiceIdleTimeout(resetIdleTimeout)
+        }
             .onFailure { Log.e("VoiceCapture", "startListening failed", it); stopSpeechRecognizerOnly(); endVoiceConversation(); speakAiMessage("助手沒有聽清楚，請再叫我一次。") }
     }
 
     private fun endVoiceConversation() {
-        handler.removeCallbacks(voiceIdleTimeout); clearPendingCashWrite(); pendingBackupDestination = false; voiceConversationActive = false; voiceRestartAttempts = 0; voiceSpeechDetected = false; voiceIdleDeadlineMs = 0L
+        handler.removeCallbacks(voiceIdleTimeout); clearPendingCashWrite(); pendingBackupDestination = false; voiceConversationActive = false; voiceRestartAttempts = 0; voiceColdStartRetryUsed = false; voiceStartAttemptAtMs = 0L; voiceSpeechDetected = false; voiceIdleDeadlineMs = 0L
         stopSpeechRecognizerOnly(); voiceRouteAwaitingTts = false; releaseVoiceAudioRoute(); stopVoiceBall(); updateBallValues()
         Log.i("VoiceCapture", "Conversation closed; microphone and communication route released")
     }
