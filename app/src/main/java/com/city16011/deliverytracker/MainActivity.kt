@@ -639,6 +639,13 @@ class MainActivity : AppCompatActivity() {
         intent.getIntExtra(OverlayService.EXTRA_VOICE_TARGET_TAB, -1)
             .takeIf { it in 0..3 }
             ?.let { currentTab = it }
+        intent.getStringExtra(OverlayService.EXTRA_VOICE_STATS_RANGE)
+            ?.takeIf { it in setOf("TODAY", "WEEK", "LAST_WEEK", "BIWEEK", "MONTH") }
+            ?.let { statsRange = it }
+        if (intent.hasExtra(OverlayService.EXTRA_VOICE_STATS_MONTH_OFFSET)) {
+            selectedStatsMonthOffset = intent.getIntExtra(OverlayService.EXTRA_VOICE_STATS_MONTH_OFFSET, 0)
+                .coerceIn(0, 2)
+        }
         AutoBackupScheduler.ensureMonthlyScreenshotCleanupScheduled(applicationContext)
         knownActiveOrderIds.addAll(store.getActiveOrders().map { it.orderId })
         loadCardDisplayOverrides()
@@ -673,6 +680,13 @@ class MainActivity : AppCompatActivity() {
         intent.getIntExtra(OverlayService.EXTRA_VOICE_TARGET_TAB, -1)
             .takeIf { it in 0..3 }
             ?.let { currentTab = it }
+        intent.getStringExtra(OverlayService.EXTRA_VOICE_STATS_RANGE)
+            ?.takeIf { it in setOf("TODAY", "WEEK", "LAST_WEEK", "BIWEEK", "MONTH") }
+            ?.let { statsRange = it }
+        if (intent.hasExtra(OverlayService.EXTRA_VOICE_STATS_MONTH_OFFSET)) {
+            selectedStatsMonthOffset = intent.getIntExtra(OverlayService.EXTRA_VOICE_STATS_MONTH_OFFSET, 0)
+                .coerceIn(0, 2)
+        }
         handleBackupIntent(intent)
         if (intent.action == BackupManager.ACTION_OPEN_BACKUP_SETTINGS) {
             currentTab = 3
