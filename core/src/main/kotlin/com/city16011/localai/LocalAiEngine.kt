@@ -88,6 +88,7 @@ class LocalAiEngine(
         // Explicit app-navigation and floating-ball requests are commands, even when
         // phrased naturally or softened as a polite question.
         val commandText = value.removePrefix("助手").removePrefix("請")
+        if (NEGATION_PREFIXES.any(commandText::startsWith)) return Intent.NEGATION
         val isPoliteActionRequest = POLITE_ACTION_PREFIXES.any(value::startsWith) &&
             resolveOperation(value) != null
         if (isCashWriteRequest(value, hasQuestionPunctuation) ||
