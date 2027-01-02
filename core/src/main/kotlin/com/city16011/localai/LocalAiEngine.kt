@@ -386,6 +386,11 @@ class LocalAiEngine(
         return parseCashWriteRequest(command).amount == null
     }
 
+    private fun isTodayCashStatsQuery(command: String): Boolean {
+        val isToday = listOf("今天", "今日").any(command::contains)
+        return isToday && isCashStatsQuery(command)
+    }
+
     private fun isCashWriteRequest(command: String, hasQuestionPunctuation: Boolean): Boolean {
         if (!command.contains("現金") || hasQuestionPunctuation || command.endsWith("嗎")) return false
         return listOf("填", "補", "輸入", "登記", "記錄").any(command::contains)
