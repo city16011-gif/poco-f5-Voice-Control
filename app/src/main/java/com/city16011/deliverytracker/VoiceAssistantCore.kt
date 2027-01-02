@@ -70,6 +70,29 @@ internal class VoiceAssistantCore {
                         message = if (parsed != null) "統計日期與指標解析正常" else "統計查詢解析測試未通過",
                         remediationHint = "檢查 ReportQueryParser 日期與指標解析。"
                     )
+                },
+                DiagnosticCheck {
+                    val probe = LocalAiEngine(maxContext = 2)
+                    val parsed = probe.parseCashWriteRequest("填第2筆現金300")
+                    val passed = parsed.ordinal == 2 && parsed.amount == 300.0
+                    DiagnosticItem(
+                        id = "local_ai_cash_parser",
+                        status = if (passed) DiagnosticStatus.PASS else DiagnosticStatus.FAIL,
+                        message = if (passed) "現金訂單與金額解析正常" else "現金訂單與金額解析測試未通過",
+                        remediationHint = "檢查核心現金單序號及金額解析。"
+                    )
+                },
+                DiagnosticCheck {
+                    val probe = LocalAiEngine(maxContext = 2)
+                    val now = java.time.Instant.parse("2027-01-02T12:00:00Z").toEpochMilli()
+                    val parsed = probe.parseCompletedDate("查2026年12月24日完成單", now)
+                    val passed = parsed == "2026-12-24"
+                    DiagnosticItem(
+                        id = "local_ai_completed_date_parser",
+                        status = if (passed) DiagnosticStatus.PASS else DiagnosticStatus.FAIL,
+                        message = if (passed) "完成單日期解析正常" else "完成單日期解析測試未通過",
+                        remediationHint = "檢查核心日期解析及台灣 04:00 換日規則。"
+                    )
                 }
             )
         ),
