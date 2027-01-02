@@ -985,6 +985,10 @@ class OverlayService : Service() {
                 }
                 return true
             }
+            com.city16011.localai.AssistantOperation.APP_TO_BACKGROUND -> {
+                speakAiMessage("這個沒設定。", continueConversation = true)
+                return true
+            }
             else -> Unit
         }
 
