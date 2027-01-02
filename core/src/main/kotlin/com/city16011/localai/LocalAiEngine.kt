@@ -477,8 +477,12 @@ class LocalAiEngine(
             "已取餐", "標記取餐", "取餐狀態", "完成訂單", "完成這筆", "標記完成", "送達"
         ).any(command::contains)
 
-    private fun isBackupOperationRequest(command: String): Boolean =
-        command.contains("備份") && !command.contains("還原")
+    private fun isBackupOperationRequest(command: String): Boolean {
+        if (!command.contains("備份") || command.contains("還原")) return false
+        return command == "備份" ||
+            listOf("備份", "資料備份", "所有資料備份", "執行備份", "建立備份", "做備份", "進行備份", "開始備份")
+                .any(command::startsWith)
+    }
 
     private fun isTimeMutationRequest(command: String): Boolean =
         listOf(
