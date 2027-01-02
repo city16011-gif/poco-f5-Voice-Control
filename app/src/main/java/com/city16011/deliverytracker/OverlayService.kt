@@ -938,6 +938,11 @@ class OverlayService : Service() {
         if (field == null && selectedOrder == null) {
             return "你要查訂單裡的哪個項目？可以查金額、公里、分鐘、現金、加成、差額、店家或時間。"
         }
+        if (selectedOrder == null && ordinal == null && dateKey == null && !allRequested &&
+            prefs.getString("order_id", null) == null && scopedOrders.size > 1
+        ) {
+            return "你要查第幾筆訂單？也可以指定日期，或直接說每筆訂單的哪個欄位。"
+        }
         val targets = selectedOrder?.let(::listOf) ?: scopedOrders
         if (selectedOrder == null && targets.size > 20) {
             return "目前符合${targets.size}筆訂單。你可以指定日期或第幾筆，我就只查你要的欄位，避免一次唸太長。"
@@ -994,7 +999,7 @@ class OverlayService : Service() {
             val index = scopedOrders.indexOfFirst { it.orderId == selectedOrder.orderId }.takeIf { it >= 0 } ?: allOrders.indexOf(selectedOrder)
             return valueFor(selectedOrder, index.coerceAtLeast(0)) + "。"
         }
-        return "共${targets.size}筆，" + targets.mapIndexed(::valueFor).joinToString("；") + "。"
+        return "共${targets.size}筆，" + targets.mapIndexed { index, order -> valueFor(order, index) }.joinToString("；") + "。"
     }
 
     private fun completedOrderReply(question: String, dateOverride: String? = null): String {
