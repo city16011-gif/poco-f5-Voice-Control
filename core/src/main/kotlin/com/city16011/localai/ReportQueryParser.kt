@@ -14,6 +14,8 @@ enum class ReportMetric {
     WORK_DURATION,
     LAW_DIFF,
     RATE_PER_KM,
+    AVERAGE_FARE,
+    AVERAGE_HOURLY,
     FULL_REPORT
 }
 
@@ -60,11 +62,13 @@ class ReportQueryParser {
         listOf(
             "收入", "賺", "多少錢", "多少", "現金", "加成", "獎勵", "小費",
             "幾單", "幾筆", "單數", "公里", "里程", "時間", "工時", "分鐘",
-            "差額", "專法", "報表", "統計", "總覽", "整理"
+            "差額", "專法", "報表", "統計", "總覽", "整理", "平均每單", "平均時薪", "時薪"
         ).any(value::contains)
 
     private fun resolveMetric(value: String): ReportMetric = when {
-        listOf("報表", "總覽", "完整", "全部", "整理").any(value::contains) -> ReportMetric.FULL_REPORT
+        listOf("報表", "統計", "總覽", "完整", "全部", "整理").any(value::contains) -> ReportMetric.FULL_REPORT
+        listOf("平均時薪", "時薪").any(value::contains) -> ReportMetric.AVERAGE_HOURLY
+        listOf("平均每單", "平均單價", "每單平均").any(value::contains) -> ReportMetric.AVERAGE_FARE
         listOf("每公里", "平均公里", "公里單價").any(value::contains) -> ReportMetric.RATE_PER_KM
         listOf("差額", "專法").any(value::contains) -> ReportMetric.LAW_DIFF
         listOf("現金").any(value::contains) -> ReportMetric.CASH
