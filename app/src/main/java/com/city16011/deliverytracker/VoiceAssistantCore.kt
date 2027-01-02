@@ -137,6 +137,39 @@ internal class VoiceAssistantCore {
                         message = if (passed) "週報、月報與完成單細項解析正常" else "統計期間或完成單細項解析測試未通過",
                         remediationHint = "檢查核心統計期間、指標與完成單細項語意。"
                     )
+                },
+                DiagnosticCheck {
+                    val probe = LocalAiEngine(maxContext = 2)
+                    val routes = mapOf(
+                        "主頁" to com.city16011.localai.AssistantOperation.SHOW_HOME,
+                        "統計" to com.city16011.localai.AssistantOperation.SHOW_REPORT,
+                        "完成頁" to com.city16011.localai.AssistantOperation.SHOW_COMPLETED,
+                        "設定" to com.city16011.localai.AssistantOperation.SHOW_SETTINGS,
+                        "顯示懸浮球" to com.city16011.localai.AssistantOperation.SHOW_FLOATING_BALL,
+                        "收起懸浮球" to com.city16011.localai.AssistantOperation.HIDE_FLOATING_BALL,
+                        "打開外送助手" to com.city16011.localai.AssistantOperation.APP_TO_FOREGROUND,
+                        "查胎壓" to com.city16011.localai.AssistantOperation.QUERY_TIRE_PRESSURE,
+                        "今天現金收入" to com.city16011.localai.AssistantOperation.QUERY_CASH_STATS,
+                        "本週現金收入" to com.city16011.localai.AssistantOperation.QUERY_PERIOD_REPORT,
+                        "查完成單" to com.city16011.localai.AssistantOperation.QUERY_COMPLETED_ORDERS,
+                        "看今天所有訂單" to com.city16011.localai.AssistantOperation.QUERY_TODAY_ORDERS,
+                        "幫我備份" to com.city16011.localai.AssistantOperation.DENY_BACKUP_OPERATION,
+                        "重設接單時間" to com.city16011.localai.AssistantOperation.DENY_TIME_MUTATION
+                    )
+                    val failed = routes.filter { (phrase, expected) ->
+                        probe.process(phrase).operation != expected
+                    }.keys
+                    val casual = probe.process("我今天先去跑幾個小時")
+                    val casualIsChat = casual.intent == com.city16011.localai.Intent.CHAT &&
+                        casual.operation == null
+                    val passed = failed.isEmpty() && casualIsChat
+                    DiagnosticItem(
+                        id = "local_ai_app_routes",
+                        status = if (passed) DiagnosticStatus.PASS else DiagnosticStatus.FAIL,
+                        message = if (passed) "APP 導覽、查詢、限制操作與日常聊天路由正常"
+                            else "核心路由測試失敗：" + (failed.joinToString("、").ifBlank { "日常聊天誤判" }),
+                        remediationHint = "檢查 LocalAiEngine 意圖分類及 APP 操作合約。"
+                    )
                 }
             )
         ),
