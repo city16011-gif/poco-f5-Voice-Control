@@ -28,6 +28,7 @@ enum class AssistantOperation {
     APP_TO_FOREGROUND,
     QUERY_COMPLETED_ORDERS,
     QUERY_TODAY_ORDERS,
+    QUERY_ORDER_DETAILS,
     QUERY_ACTIVE_ORDERS,
     QUERY_CASH_STATS,
     QUERY_TIRE_PRESSURE,
@@ -51,6 +52,7 @@ enum class AssistantOperation {
 data class ParsedCashWriteRequest(val ordinal: Int?, val amount: Double?)
 data class CompletedOrderFollowUp(val date: String, val ordinal: Int)
 enum class CompletedOrderDetail { FULL, LAW_DIFF }
+enum class OrderDetailField { FARE, NET_INCOME, DISTANCE, MINUTES, CASH, BONUS, LAW_DIFF, STORE, STATUS, DATE, START_TIME, DELIVERED_TIME, PAYMENT, FULL }
 
 enum class ReportPeriod { TODAY, THIS_WEEK, LAST_WEEK, THIS_MONTH, LAST_MONTH, BIWEEK }
 
