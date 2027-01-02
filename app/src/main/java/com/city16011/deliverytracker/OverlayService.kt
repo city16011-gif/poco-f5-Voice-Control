@@ -951,6 +951,7 @@ class OverlayService : Service() {
                     "local_ai_completed_date_parser" -> "E-DATE-01"
                     "local_ai_delivery_queries" -> "E-ORDER-01"
                     "local_ai_mutation_guard" -> "E-SAFE-01"
+                    "local_ai_app_routes" -> "E-ROUTE-01"
                     else -> "E-CORE-99"
                 }
                 val status = when (item.status) {
@@ -974,7 +975,12 @@ class OverlayService : Service() {
         add("E-VOICE-01", micGranted, "麥克風權限")
         val recognizerAvailable = runCatching { SpeechRecognizer.isRecognitionAvailable(this) }.getOrDefault(false)
         add("E-VOICE-02", recognizerAvailable, "系統語音辨識服務")
-        add("E-VOICE-03", speechRecognizer != null, "語音辨識器物件")
+        add(
+            "E-VOICE-03",
+            if (voiceCaptureActive) speechRecognizer != null else null,
+            "語音辨識器收音接線",
+            if (voiceCaptureActive) "收音中必須持有辨識器" else "閒置時會釋放辨識器，需啟動語音入口驗證"
+        )
         add("E-VOICE-04", ttsReady, "TTS 語音輸出初始化")
         val gestureReady = prefs.getBoolean("voice_ball_gesture_ready", false)
         add("E-VOICE-05", gestureReady, "語音球雙擊入口")
@@ -985,7 +991,16 @@ class OverlayService : Service() {
         val bluetoothAdapterReady = if (!bluetoothPermission) false else runCatching {
             (getSystemService(BLUETOOTH_SERVICE) as android.bluetooth.BluetoothManager).adapter?.isEnabled == true
         }.getOrDefault(false)
-        add("E-BT-01", bluetoothPermission && bluetoothAdapterReady, "藍牙介面", if (!bluetoothPermission) "缺少藍牙權限" else "藍牙需開啟")
+        add(
+            "E-BT-01",
+            if (bluetoothPermission && bluetoothAdapterReady) true else null,
+            "藍牙介面",
+            when {
+                !bluetoothPermission -> "藍牙權限未授權；藍牙輸入為選用功能"
+                !bluetoothAdapterReady -> "藍牙未開啟；手機內建麥克風仍可使用"
+                else -> "藍牙介面已就緒"
+            }
+        )
         val bluetoothInputConnected = runCatching {
             val manager = getSystemService(AUDIO_SERVICE) as android.media.AudioManager
             manager.getDevices(android.media.AudioManager.GET_DEVICES_INPUTS).any {
@@ -1011,11 +1026,6 @@ class OverlayService : Service() {
         val ocrHeartbeatMs = prefs.getLong("ocr_monitor_heartbeat_ms", 0L)
         val ocrAlive = ocrEnabled && ocrActive && ocrHeartbeatMs > 0L &&
             now - ocrHeartbeatMs < 45_000L
-        val ocrVoiceStatus = when {
-            !ocrEnabled -> "截圖監聽目前未開啟。"
-            ocrAlive -> "截圖監聽已開啟，背景監聽正常。"
-            else -> "截圖監聽設定已開啟，但背景監聽沒有正常心跳，可能已中斷。"
-        }
         when {
             !ocrEnabled -> add("E-OCR-01", null, "OCR 截圖監聽", "未開啟")
             ocrAlive -> add("E-OCR-01", true, "OCR 截圖監聽", "已啟用且背景心跳正常")
