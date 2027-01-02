@@ -1020,8 +1020,8 @@ class OverlayService : Service() {
         val failed = results.count { it.contains("：故障") }
         val pending = results.count { it.contains("：待實機驗證") }
         val passed = results.size - failed - pending
-        val heading = "全系統自檢完成。正常$passed項，故障$failed項，待實機驗證$pending項。"
-        return heading + results.joinToString("。", separator = "。")
+        val heading = "全系統自檢完成。正常${passed}項，故障${failed}項，待實機驗證${pending}項。"
+        return heading + results.joinToString("。")
     }
 
     /** New core selects the operation; this adapter invokes existing APP capabilities. */
