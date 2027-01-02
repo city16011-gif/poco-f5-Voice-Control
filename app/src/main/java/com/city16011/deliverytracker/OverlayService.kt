@@ -1179,8 +1179,8 @@ class OverlayService : Service() {
         // 第一順位固定使用手機內建麥克風；只有首次啟動快速失敗時，才嘗試藍牙安全帽。
         if (!keepAudioRoute) releaseVoiceAudioRoute()
         val routedToBluetooth = bluetoothScoStarted
-        val useOnDeviceRecognizer = !forceSystemRecognizer && !voiceUseSystemRecognizer && !routedToBluetooth &&
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SpeechRecognizer.isOnDeviceRecognitionAvailable(this)
+        // 語音球直接使用 Android 系統語音辨識器，避免先走離線辨識造成 zh-TW E=12。
+        val useOnDeviceRecognizer = false
         val recognizer = runCatching {
             if (useOnDeviceRecognizer) SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
             else SpeechRecognizer.createSpeechRecognizer(this)
@@ -1303,7 +1303,7 @@ class OverlayService : Service() {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "zh-TW")
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, !routedToBluetooth && !forceSystemRecognizer && !voiceUseSystemRecognizer)
+            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false)
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2_500L)
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1_800L)
         }
