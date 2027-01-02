@@ -170,8 +170,10 @@ class LocalAiEngine(
         if (NEGATION_PREFIXES.any(commandText::startsWith)) return Intent.NEGATION
         val isPoliteActionRequest = POLITE_ACTION_PREFIXES.any(value::startsWith) &&
             resolveOperation(value) != null
+        val isAppOperationRequest = resolveOperation(value) != null
         if (isCashWriteRequest(value, hasQuestionPunctuation) ||
             isPoliteActionRequest ||
+            isAppOperationRequest ||
             isActiveOrdersQuery(commandText) ||
             (!hasQuestionPunctuation && !value.endsWith("嗎") &&
                 APP_OPERATION_REQUESTS.any { phrase -> commandText.startsWith(phrase) })
