@@ -289,6 +289,7 @@ class LocalAiEngine(
     private fun operationLabel(operation: AssistantOperation): String =
         when (operation) {
             AssistantOperation.RUN_SELF_DIAGNOSTIC -> "全系統自檢"
+            AssistantOperation.SHOW_DIAGNOSTIC_REPORT -> "查看自檢報告"
             AssistantOperation.SHOW_REPORT -> "報表"
             AssistantOperation.SHOW_HOME -> "主頁"
             AssistantOperation.SHOW_COMPLETED -> "完成單"
@@ -346,6 +347,7 @@ class LocalAiEngine(
         if (NEGATION_PREFIXES.any(command::startsWith)) return null
         return when {
             OP_SELF_DIAGNOSTIC.any(command::startsWith) -> AssistantOperation.RUN_SELF_DIAGNOSTIC
+            OP_SHOW_DIAGNOSTIC_REPORT.any(command::startsWith) -> AssistantOperation.SHOW_DIAGNOSTIC_REPORT
             OP_SHOW_REPORT.any(command::startsWith) -> AssistantOperation.SHOW_REPORT
             OP_SHOW_HOME.any(command::startsWith) -> AssistantOperation.SHOW_HOME
             OP_SHOW_COMPLETED.any(command::startsWith) -> AssistantOperation.SHOW_COMPLETED
@@ -534,6 +536,7 @@ class LocalAiEngine(
             "幫我", "我想要", "我想", "我要"
         )
         val OP_SELF_DIAGNOSTIC = listOf("自檢", "自我檢查", "系統自檢", "系統檢查", "檢查全部功能", "檢查所有功能", "全功能檢查")
+        val OP_SHOW_DIAGNOSTIC_REPORT = listOf("查看自檢結果", "看自檢報告", "查看自檢報告", "看自檢錯誤碼", "查看自檢錯誤碼")
         val OP_SHOW_REPORT = listOf(
             "看報表", "看統計", "統計頁", "統計", "開啟統計", "打開統計", "進入統計", "打開統計頁", "開啟統計頁", "進入統計頁",
             "我要看統計頁", "我想看統計頁", "我要開統計", "幫我開統計", "我要看報表", "我想看報表", "我想看一下報表", "給我看報表", "給我看一下報表",
@@ -585,7 +588,7 @@ class LocalAiEngine(
         val OP_OPEN_TOTAL_INCOME_EDITOR = listOf("編輯總收入", "修改總收入", "調整總收入", "手動輸入總收入")
         val OP_OPEN_BIWEEKLY_DRAWER = listOf("打開雙週結算", "查看雙週結算", "展開雙週結算", "看雙週結算抽屜", "雙週結算明細")
         val OP_OPEN_SCREENSHOT_SWAP_MODE = listOf("互換夾疊截圖", "開啟截圖互換", "開始互換相片", "互換相片模式")
-        val APP_OPERATION_REQUESTS = OP_SELF_DIAGNOSTIC + OP_SHOW_REPORT + OP_SHOW_HOME + OP_SHOW_COMPLETED +
+        val APP_OPERATION_REQUESTS = OP_SELF_DIAGNOSTIC + OP_SHOW_DIAGNOSTIC_REPORT + OP_SHOW_REPORT + OP_SHOW_HOME + OP_SHOW_COMPLETED +
             OP_SHOW_SETTINGS + OP_SHOW_FLOATING_BALL + OP_HIDE_FLOATING_BALL +
             OP_APP_TO_BACKGROUND + OP_APP_TO_FOREGROUND + OP_START_SCREENSHOT_MONITOR +
             OP_RELOAD_LATEST_SCREENSHOT + OP_SET_DELIVERY_MODE + OP_SET_MANUAL_MODE +
