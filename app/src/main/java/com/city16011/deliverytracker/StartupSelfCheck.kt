@@ -29,17 +29,32 @@ internal object StartupSelfCheck {
     private const val KEY_OVERLAY_ATTACHED = "overlay_service_attached"
     private const val HEALTHY_WINDOW_MS = 45_000L
 
-    fun run(activity: Activity) {
+    data class Snapshot(
+        val overlayHealthy: Boolean,
+        val ocrHealthy: Boolean
+    )
+
+    fun capture(context: Context): Snapshot {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        return Snapshot(
+            overlayHealthy = prefs.getBoolean(KEY_OVERLAY_ATTACHED, false) &&
+                now - prefs.getLong(KEY_OVERLAY_HEARTBEAT, 0L) < 8_000L,
+            ocrHealthy = prefs.getBoolean(KEY_OCR_ACTIVE, false) &&
+                now - prefs.getLong(KEY_OCR_HEARTBEAT, 0L) < HEALTHY_WINDOW_MS
+        )
+    }
+
+    fun run(activity: Activity, snapshot: Snapshot?) {
         val context = activity.applicationContext
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val now = System.currentTimeMillis()
+        val previous = snapshot ?: capture(context)
         val problems = mutableListOf<String>()
         val recovered = mutableListOf<String>()
 
         val overlayPermission = Settings.canDrawOverlays(context)
-        val overlayWasHealthy =
-            prefs.getBoolean(KEY_OVERLAY_ATTACHED, false) &&
-                now - prefs.getLong(KEY_OVERLAY_HEARTBEAT, 0L) < 8_000L
+        val overlayWasHealthy = previous.overlayHealthy
         if (overlayPermission) {
             runCatching {
                 ContextCompat.startForegroundService(
@@ -95,9 +110,7 @@ internal object StartupSelfCheck {
         val ocrPermissionGranted =
             ContextCompat.checkSelfPermission(context, ocrPermission) ==
                 android.content.pm.PackageManager.PERMISSION_GRANTED
-        val ocrWasHealthy =
-            prefs.getBoolean(KEY_OCR_ACTIVE, false) &&
-                now - prefs.getLong(KEY_OCR_HEARTBEAT, 0L) < HEALTHY_WINDOW_MS
+        val ocrWasHealthy = previous.ocrHealthy
 
         if (ocrEnabled) {
             if (!ocrPermissionGranted) {
