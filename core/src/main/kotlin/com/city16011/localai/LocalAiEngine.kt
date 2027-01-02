@@ -71,6 +71,27 @@ class LocalAiEngine(
         return ParsedCashWriteRequest(ordinal, amount)
     }
 
+    /** Parse completed-order date references using Taiwan's 04:00 delivery-day boundary. */
+    fun parseCompletedDate(input: String, nowEpochMs: Long): String? {
+        val zone = java.time.ZoneId.of("Asia/Taipei")
+        val uberToday = java.time.Instant.ofEpochMilli(nowEpochMs - 4L * 60L * 60L * 1000L)
+            .atZone(zone).toLocalDate()
+        val normalized = normalize(input)
+        if (normalized.contains("今天") || normalized.contains("今日")) return uberToday.toString()
+        if (normalized.contains("昨天") || normalized.contains("昨日")) return uberToday.minusDays(1).toString()
+        val match = Regex("""(?:(\d{4})[年/-])?(\d{1,2})[月/-](\d{1,2})(?:日|號|号)?""").find(normalized)
+            ?: return null
+        val yearText = match.groupValues[1]
+        val month = match.groupValues[2].toIntOrNull() ?: return null
+        val day = match.groupValues[3].toIntOrNull() ?: return null
+        if (month !in 1..12 || day !in 1..31) return null
+        var date = runCatching {
+            java.time.LocalDate.of(yearText.toIntOrNull() ?: uberToday.year, month, day)
+        }.getOrNull() ?: return null
+        if (yearText.isBlank() && date.isAfter(uberToday)) date = date.minusYears(1)
+        return date.toString()
+    }
+
     fun parseOrderOrdinal(input: String): Int? {
         val raw = Regex("""第([一二兩三四五六七八九十\d]+)筆""").find(input)?.groupValues?.getOrNull(1)
             ?: return null
