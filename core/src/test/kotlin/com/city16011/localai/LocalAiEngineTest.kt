@@ -122,6 +122,25 @@ class LocalAiEngineTest {
     }
 
     @Test
+    fun opensCompletedPageForDirectAndPoliteOpenRequests() {
+        val phrases = listOf(
+            "完成頁",
+            "打開完成頁",
+            "幫我打開完成頁",
+            "開啟完成頁",
+            "幫我開啟完成頁",
+            "進入完成頁",
+            "打開完成單頁",
+            "完成紀錄頁"
+        )
+        phrases.forEach { phrase ->
+            val result = LocalAiEngine().process(phrase)
+            assertEquals(AssistantOperation.SHOW_COMPLETED, result.operation, phrase)
+            assertEquals(Intent.COMMAND, result.intent, phrase)
+        }
+    }
+
+    @Test
     fun recognizesNaturalVoiceCommandsToSendAppToBackground() {
         val engine = LocalAiEngine()
         listOf(
