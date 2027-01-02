@@ -82,6 +82,8 @@ class LocalAiEngine(
             .atZone(zone).toLocalDate()
         val normalized = normalize(input)
         if (normalized.contains("今天") || normalized.contains("今日")) return uberToday.toString()
+        if (normalized.contains("大前天")) return uberToday.minusDays(3).toString()
+        if (normalized.contains("前天")) return uberToday.minusDays(2).toString()
         if (normalized.contains("昨天") || normalized.contains("昨日")) return uberToday.minusDays(1).toString()
         val match = Regex("""(?:(\d{4})[年/-])?(\d{1,2})[月/-](\d{1,2})(?:日|號|号)?""").find(normalized)
             ?: return null
