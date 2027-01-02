@@ -20,6 +20,7 @@ class AssistantRuntime(
     private var activeSessionId: String? = null
     private var pendingCompletedDate: String? = null
     private var pendingCompletedDateAtMs: Long = 0L
+    private var lastReportPeriod: ReportPeriod? = null
     private val announcedOcrOrderIds = LinkedHashSet<String>()
 
     fun start(): DiagnosticReport = runDiagnostics()
@@ -52,6 +53,13 @@ class AssistantRuntime(
         val previousTopic = conversationState.resolveFollowUp()
         conversationState.remember(request.text)
         val result = engine.process(request.text)
+        val requestedPeriod = engine.parseReportPeriod(request.text)
+        if (requestedPeriod != null) {
+            lastReportPeriod = requestedPeriod
+        } else if (result.intent != Intent.FOLLOW_UP) {
+            // A new non-follow-up request ends the previous period context.
+            lastReportPeriod = null
+        }
         // A short follow-up such as「那現金」inherits the previous report's date/period.
         val contextualReport = if (result.intent == Intent.FOLLOW_UP && previousTopic != null) {
             reportQueryParser.parse(previousTopic + request.text)
@@ -169,9 +177,19 @@ class AssistantRuntime(
     /** Parse report intent/date in the runtime; execution remains in the host adapter. */
     fun parsePeriodReportQuery(text: String, nowEpochMs: Long = System.currentTimeMillis()): ParsedPeriodReportQuery? {
         check(started) { "Assistant runtime is not ready." }
-        val period = engine.parseReportPeriod(text) ?: return null
+        val period = engine.parseReportPeriod(text)
+            ?: if (isPeriodMetricFollowUp(text)) lastReportPeriod else null
+            ?: return null
         val metric = reportQueryParser.parseMetric(text)
         return ParsedPeriodReportQuery(period, metric)
+    }
+
+    private fun isPeriodMetricFollowUp(text: String): Boolean {
+        val value = text.trim().replace(" ", "").replace("　", "")
+        return value.length in 2..8 &&
+            listOf("那", "還有", "另外", "再查").any(value::startsWith) &&
+            listOf("收入", "現金", "加成", "獎勵", "小費", "幾單", "幾筆", "公里", "里程", "工時", "時間", "差額", "專法", "時薪")
+                .any(value::contains)
     }
 
     fun parseReportQuery(text: String, nowEpochMs: Long = System.currentTimeMillis()): ParsedReportQuery? {
@@ -272,6 +290,7 @@ class AssistantRuntime(
         engine.clearSession()
         conversationState.clear()
         reportQueryParser.clearContext()
+        lastReportPeriod = null
         pendingCompletedDate = null
         pendingCompletedDateAtMs = 0L
         announcedOcrOrderIds.clear()
