@@ -341,6 +341,10 @@ class LocalAiEngine(
             OP_HIDE_FLOATING_BALL.any(command::startsWith) -> AssistantOperation.HIDE_FLOATING_BALL
             OP_APP_TO_BACKGROUND.any(command::startsWith) -> AssistantOperation.APP_TO_BACKGROUND
             OP_APP_TO_FOREGROUND.any(command::startsWith) -> AssistantOperation.APP_TO_FOREGROUND
+            OP_START_SCREENSHOT_MONITOR.any(command::startsWith) -> AssistantOperation.START_SCREENSHOT_MONITOR
+            OP_RELOAD_LATEST_SCREENSHOT.any(command::startsWith) -> AssistantOperation.RELOAD_LATEST_SCREENSHOT
+            OP_SET_DELIVERY_MODE.any(command::startsWith) -> AssistantOperation.SET_DELIVERY_MODE
+            OP_SET_MANUAL_MODE.any(command::startsWith) -> AssistantOperation.SET_MANUAL_MODE
             isTodayOrdersQuery(command) -> AssistantOperation.QUERY_TODAY_ORDERS
             (OP_QUERY_COMPLETED_ORDERS.any(command::contains) || isCompletedOrderQuery(command)) ->
                 AssistantOperation.QUERY_COMPLETED_ORDERS
@@ -528,6 +532,14 @@ class LocalAiEngine(
             "打開app", "開啟app", "把app打開", "app打開", "app開啟",
             "回到app", "打開外送助手", "開啟外送助手", "顯示app"
         )
+        val OP_START_SCREENSHOT_MONITOR = listOf(
+            "監聽新截圖", "開始監聽截圖", "開啟截圖監聽", "啟用截圖監聽", "開始截圖監聽", "監聽截圖"
+        )
+        val OP_RELOAD_LATEST_SCREENSHOT = listOf(
+            "重載截圖", "重新載入截圖", "重新讀取截圖", "重讀截圖", "重新辨識最新截圖", "重跑最新截圖"
+        )
+        val OP_SET_DELIVERY_MODE = listOf("切換外送模式", "切到外送模式", "使用外送模式", "外送模式")
+        val OP_SET_MANUAL_MODE = listOf("切換手動模式", "切到手動模式", "使用手動模式", "手動模式")
         val APP_OPERATION_REQUESTS = OP_SELF_DIAGNOSTIC + OP_SHOW_REPORT + OP_SHOW_HOME + OP_SHOW_COMPLETED +
             OP_SHOW_SETTINGS + OP_SHOW_FLOATING_BALL + OP_HIDE_FLOATING_BALL +
             OP_APP_TO_BACKGROUND + OP_APP_TO_FOREGROUND
