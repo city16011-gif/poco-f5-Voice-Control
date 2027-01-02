@@ -20,6 +20,7 @@ class AssistantRuntime(
     private var activeSessionId: String? = null
     private var pendingCompletedDate: String? = null
     private var pendingCompletedDateAtMs: Long = 0L
+    private val announcedCashOrderIds = LinkedHashSet<String>()
 
     fun start(): DiagnosticReport = runDiagnostics()
 
@@ -148,6 +149,14 @@ class AssistantRuntime(
     fun parseReportQuery(text: String, nowEpochMs: Long = System.currentTimeMillis()): ParsedReportQuery? {
         check(started) { "Assistant runtime is not ready." }
         return reportQueryParser.parse(text, nowEpochMs)
+    }
+
+    /** Decide whether a newly OCR-detected cash order needs a proactive reminder. */
+    fun observeOcrOrder(orderId: String, hasCashPayment: Boolean, cashCollected: Double): String? {
+        check(started) { "Assistant runtime is not ready." }
+        if (!hasCashPayment || cashCollected > 0.0 || orderId.isBlank()) return null
+        if (!announcedCashOrderIds.add(orderId)) return null
+        return "剛辨識到一筆現金單，記得確認收款後補登現金喔。"
     }
 
     fun rememberCompletedDate(date: String, nowEpochMs: Long = System.currentTimeMillis()) {
