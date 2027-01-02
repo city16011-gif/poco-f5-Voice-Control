@@ -212,6 +212,8 @@ class LocalAiEngineTest {
 
         assertEquals(OrderDetailField.FARE, engine.parseOrderDetailField("第2筆金額"))
         assertEquals(OrderDetailField.DISTANCE, engine.parseOrderDetailField("每筆訂單公里"))
+        assertEquals(OrderDetailField.START_TIME, engine.parseOrderDetailField("接單時間"))
+        assertEquals(OrderDetailField.DELIVERED_TIME, engine.parseOrderDetailField("送達時間"))
         assertEquals(OrderDetailField.MINUTES, engine.parseOrderDetailField("那分鐘"))
         assertEquals(OrderDetailField.CASH, engine.parseOrderDetailField("訂單現金"))
         assertEquals(OrderDetailField.BONUS, engine.parseOrderDetailField("這筆加成"))
