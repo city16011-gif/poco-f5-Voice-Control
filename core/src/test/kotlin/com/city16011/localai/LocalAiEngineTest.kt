@@ -79,14 +79,12 @@ class LocalAiEngineTest {
     @Test
     fun routesCashAndPeriodQueriesSeparatelyFromCashWrites() {
         val engine = LocalAiEngine()
-        assertEquals(
-            AssistantOperation.QUERY_CASH_STATS,
-            engine.process("今天現金收入多少？").operation
-        )
-        assertEquals(
-            AssistantOperation.QUERY_PERIOD_REPORT,
-            engine.process("本週現金收入").operation
-        )
+        val todayCash = engine.process("今天現金收入多少？")
+        assertEquals(Intent.COMMAND, todayCash.intent)
+        assertEquals(AssistantOperation.QUERY_CASH_STATS, todayCash.operation)
+        val weeklyCash = engine.process("本週現金收入")
+        assertEquals(Intent.COMMAND, weeklyCash.intent)
+        assertEquals(AssistantOperation.QUERY_PERIOD_REPORT, weeklyCash.operation)
         assertEquals(
             AssistantOperation.PREPARE_CASH_WRITE,
             engine.process("填第2筆現金300").operation
