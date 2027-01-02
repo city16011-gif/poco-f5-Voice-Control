@@ -218,6 +218,9 @@ class LocalAiEngine(
             AssistantOperation.QUERY_TIRE_PRESSURE -> "胎壓查詢"
             AssistantOperation.PREPARE_CASH_WRITE -> "現金資料填寫"
             AssistantOperation.QUERY_PERIOD_REPORT -> "週月統計查詢"
+            AssistantOperation.DENY_ORDER_MUTATION -> "訂單狀態變更（未授權）"
+            AssistantOperation.DENY_BACKUP_OPERATION -> "備份操作（未授權）"
+            AssistantOperation.DENY_TIME_MUTATION -> "時間修改（未授權）"
         }
 
     private fun hasRecentActivityContext(): Boolean =
@@ -260,6 +263,9 @@ class LocalAiEngine(
             OP_QUERY_CASH_STATS.any(command::contains) -> AssistantOperation.QUERY_CASH_STATS
             isTirePressureQuery(command) -> AssistantOperation.QUERY_TIRE_PRESSURE
             isPeriodReportQuery(command) -> AssistantOperation.QUERY_PERIOD_REPORT
+            isOrderMutationRequest(command) -> AssistantOperation.DENY_ORDER_MUTATION
+            isBackupOperationRequest(command) -> AssistantOperation.DENY_BACKUP_OPERATION
+            isTimeMutationRequest(command) -> AssistantOperation.DENY_TIME_MUTATION
             else -> null
         }
     }
@@ -290,6 +296,18 @@ class LocalAiEngine(
         return listOf("收入", "賺", "多少", "統計", "幾單", "幾筆", "單數", "公里", "時間", "工時", "現金", "加成", "差額", "報表")
             .any(command::contains)
     }
+
+    private fun isOrderMutationRequest(command: String): Boolean =
+        listOf(
+            "取消訂單", "取消這筆", "取消第", "改狀態", "修改狀態",
+            "已取餐", "標記取餐", "取餐狀態", "完成訂單", "完成這筆", "標記完成", "送達"
+        ).any(command::contains)
+
+    private fun isBackupOperationRequest(command: String): Boolean =
+        command.contains("備份") && !command.contains("還原")
+
+    private fun isTimeMutationRequest(command: String): Boolean =
+        listOf("重設時間", "重置時間", "重設時間戳", "重置時間戳").any(command::contains)
 
     private fun isDirectedAtAssistant(text: String): Boolean {
         val value = normalize(text)
