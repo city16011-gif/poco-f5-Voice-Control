@@ -148,6 +148,9 @@ class AutoScreenshotOcrService : Service() {
                         putExtra(OverlayService.EXTRA_OCR_ORDER_ID, order.orderId)
                         putExtra(OverlayService.EXTRA_OCR_HAS_CASH, order.hasCashPayment)
                         putExtra(OverlayService.EXTRA_OCR_CASH_COLLECTED, order.cashCollected)
+                        putExtra(OverlayService.EXTRA_OCR_FARE, order.fare)
+                        putExtra(OverlayService.EXTRA_OCR_DISTANCE_KM, order.distanceKm)
+                        order.ocrMinutes?.let { putExtra(OverlayService.EXTRA_OCR_MINUTES, it) }
                     }
                     ContextCompat.startForegroundService(this, appEvent)
                 }
