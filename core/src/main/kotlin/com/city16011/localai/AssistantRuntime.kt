@@ -153,6 +153,11 @@ class AssistantRuntime(
         return engine.parseCashWriteRequest(text)
     }
 
+    fun parseCompletedDate(text: String, nowEpochMs: Long): String? {
+        check(started) { "Assistant runtime is not ready." }
+        return engine.parseCompletedDate(text, nowEpochMs)
+    }
+
     fun parseOrderOrdinal(text: String): Int? {
         check(started) { "Assistant runtime is not ready." }
         return engine.parseOrderOrdinal(text)
