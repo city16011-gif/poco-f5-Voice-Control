@@ -68,6 +68,10 @@ class LocalAiEngineTest {
             AssistantOperation.QUERY_TODAY_ORDERS,
             engine.process("看今天所有訂單").operation
         )
+        assertEquals(
+            AssistantOperation.QUERY_ACTIVE_ORDERS,
+            engine.process("查看目前進行中訂單").operation
+        )
         val casual = engine.process("我今天先去跑幾個小時")
         assertEquals(Intent.CHAT, casual.intent)
         assertNull(casual.operation)
