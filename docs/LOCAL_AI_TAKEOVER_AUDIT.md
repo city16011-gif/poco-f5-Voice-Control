@@ -17,7 +17,7 @@ Rule: **replace the decision core, preserve the APP's native hands, mouth, data 
 - Every executable `AssistantOperation` is declared by exactly one registered skill through `SkillDescriptor.operations`; natural-language phrase matching is not used as the final authorization decision.
 - `AssistantRuntime` resolves the parsed operation to a skill only when all required capabilities and permissions are granted. Missing or ambiguous mappings produce clarification and are not dispatched.
 - `OverlayService` dispatches an operation only when the core returns `PROPOSE_SKILL`; explicit restricted operations return `DECLINE` and are routed only to the safe refusal response.
-- The current executable map covers the 25 allowed APP operations across cash-write, read-query, navigation, home-controls and settings-controls skills. The four restricted operations are APP backgrounding, order mutation, backup and time mutation.
+- The current executable map covers the 28 allowed APP operations across cash-write, read-query, navigation, home-controls and settings-controls skills. The four restricted operations are APP backgrounding, order mutation, backup and time mutation.
 - Dated report questions are also resolved to the read-only period-report operation before host dispatch, so a report parser result cannot bypass the registered read permission.
 - Startup diagnostics verify every allowed operation maps to its expected skill and all restricted operations remain unavailable. Core unit tests verify operation matching fails when either capability or permission is absent, and that runtime dispatch decisions distinguish an allowed navigation action from restricted backgrounding.
 
@@ -79,6 +79,8 @@ The voice host now routes additional requests to the same native UI handlers use
 | 「修改總收入」 | Existing total-income editor | User reviews and confirms in the native dialog |
 | 「查看雙週結算」 | Existing biweekly settlement drawer | Read-only expansion |
 | 「互換夾疊截圖」 | Existing stacked screenshot swap mode | User must select two orders from the same stacked group in the UI |
+
+Additional native controls are now routed as well: voice can expand/collapse the active-order list, open the manual-order input mode, open the biweekly settlement-entry dialog (the user still confirms settlement), and open the completed-calendar page at the requested date/order. These remain UI-entry actions; no order status or settlement record is silently written.
 
 These routes are included in the core route self-check and LocalAiEngineTest. They reuse MainActivity's existing methods via an explicit voice-action intent; the portable core does not call Android UI or persistence APIs.
 
