@@ -1062,22 +1062,91 @@ class OverlayService : Service() {
     }
 
     private fun runFullSelfDiagnostic(openPage: Boolean) {
-        val report = fullSelfDiagnosticReply()
-        val summary = report.substringBefore("\n")
-        getSharedPreferences("app_self_diagnostic", MODE_PRIVATE).edit()
-            .putString("latest_report", report)
-            .putString("latest_summary", summary)
-            .putLong("latest_at_ms", System.currentTimeMillis())
-            .apply()
-        if (openPage) openMainActivity(3, showDiagnostic = true)
-        val ocrStatus = if (report.contains("E-OCR-01 OCR 截圖監聽：正常")) {
-            "截圖監聽已開啟，背景監聽正常。"
-        } else if (report.contains("E-OCR-01 OCR 截圖監聽：故障")) {
-            "截圖監聽設定已開啟，但背景監聽異常。"
-        } else {
-            "截圖監聽目前未開啟。"
+        val prefs = getSharedPreferences(AI_GUARD_PREFS, MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        val ocrEnabled = prefs.getBoolean(KEY_OCR_MONITOR_ENABLED, false)
+        val ocrWasHealthy = prefs.getBoolean("ocr_monitor_active", false) &&
+            now - prefs.getLong(KEY_OCR_HEARTBEAT_MS, 0L) < 45_000L
+        val coreWasReady = voiceAssistantCore?.isReady() == true
+        val recoveryNotes = mutableListOf<String>()
+
+        // 自檢時先修復可安全重啟的本機服務；不啟動麥克風、不改動藍牙路由。
+        runCatching { ensureOverlay() }.onFailure {
+            Log.e("SelfDiagnostic", "Unable to reattach overlay", it)
+            recoveryNotes += "懸浮球視窗重建失敗"
         }
-        speakAiMessage("$summary $ocrStatus", continueConversation = true)
+
+        if (!coreWasReady) {
+            val core = voiceAssistantCore ?: VoiceAssistantCore().also { voiceAssistantCore = it }
+            val restarted = runCatching { core.start() }.getOrDefault(false)
+            if (!restarted) {
+                recoveryNotes += "新核心重新啟動失敗"
+                Log.e("SelfDiagnostic", "Local-AI core restart did not become ready")
+            }
+        }
+
+        if (ocrEnabled) {
+            val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                android.Manifest.permission.READ_MEDIA_IMAGES
+            } else {
+                android.Manifest.permission.READ_EXTERNAL_STORAGE
+            }
+            if (checkSelfPermission(permission) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                recoveryNotes += "截圖監聽無法自動恢復：相簿權限未授權"
+            } else if (!ocrWasHealthy) {
+                runCatching {
+                    ContextCompat.startForegroundService(
+                        this,
+                        Intent(this, AutoScreenshotOcrService::class.java)
+                    )
+                }.onFailure {
+                    Log.e("SelfDiagnostic", "OCR monitor restart failed", it)
+                    recoveryNotes += "截圖監聽服務啟動指令失敗"
+                }
+            }
+        }
+
+        // 等服務完成啟動並更新心跳後才做最終診斷，不能把「送出啟動指令」當成修復成功。
+        handler.postDelayed({
+            val rawReport = fullSelfDiagnosticReply()
+            val finalOcrHealthy = prefs.getBoolean("ocr_monitor_active", false) &&
+                System.currentTimeMillis() - prefs.getLong(KEY_OCR_HEARTBEAT_MS, 0L) < 45_000L
+            if (ocrEnabled && !ocrWasHealthy && finalOcrHealthy) {
+                recoveryNotes += "截圖監聽已自動恢復並通過心跳複查"
+            } else if (ocrEnabled && !finalOcrHealthy &&
+                recoveryNotes.none { it.contains("相簿權限") || it.contains("啟動指令失敗") }
+            ) {
+                recoveryNotes += "截圖監聽重啟後仍無有效心跳，未能自動恢復"
+            }
+
+            val finalCoreReady = voiceAssistantCore?.isReady() == true
+            if (!coreWasReady && finalCoreReady) {
+                recoveryNotes += "新核心已重新啟動並通過就緒檢查"
+            } else if (!finalCoreReady && recoveryNotes.none { it.contains("新核心重新啟動失敗") }) {
+                recoveryNotes += "新核心仍未就緒，無法自動恢復"
+            }
+
+            val report = if (recoveryNotes.isEmpty()) rawReport else {
+                rawReport + "\n自動修復結果：" + recoveryNotes.joinToString("；")
+            }
+            val summary = report.substringBefore("\n")
+            prefs.edit()
+                .putString("latest_report", report)
+                .putString("latest_summary", summary)
+                .putLong("latest_at_ms", System.currentTimeMillis())
+                .apply()
+            if (openPage) openMainActivity(3, showDiagnostic = true)
+
+            val ocrStatus = if (!ocrEnabled) {
+                "截圖監聽目前未開啟。"
+            } else if (finalOcrHealthy) {
+                "截圖監聽背景心跳正常。"
+            } else {
+                "截圖監聽仍有故障，請看自檢報告中的原因。"
+            }
+            val repairStatus = if (recoveryNotes.isEmpty()) "" else "修復結果：" + recoveryNotes.joinToString("；") + "。"
+            speakAiMessage("$summary $ocrStatus $repairStatus", continueConversation = true)
+        }, 3_500L)
     }
 
     /** New core selects the operation; this adapter invokes existing APP capabilities. */
