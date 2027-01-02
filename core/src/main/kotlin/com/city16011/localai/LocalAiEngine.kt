@@ -554,16 +554,22 @@ class LocalAiEngine(
         }
     }
 
-    private fun isPeriodReportOpenRequest(command: String): Boolean {
+    fun isPeriodReportOpenRequest(input: String): Boolean {
+        var command = normalize(input)
+        val politePrefixes = listOf(
+            "可不可以幫我", "可以幫我", "能不能幫我", "麻煩幫我", "請幫我",
+            "幫我", "我想要", "我想", "我要"
+        )
+        politePrefixes.firstOrNull(command::startsWith)?.let { command = command.removePrefix(it) }
         val hasPeriod = listOf(
             "本週", "本周", "這週", "這周", "這禮拜", "本禮拜",
             "上週", "上周", "上禮拜", "上個禮拜", "本月", "這個月", "上個月",
             "今天", "今日"
         ).any(command::contains)
-        val asksToOpenOrView = listOf(
-            "切換到", "切換", "切到", "切", "換成", "開", "打開", "開啟", "看", "查看", "查", "顯示", "進入"
+        val asksToOpen = listOf(
+            "切換到", "切換", "切到", "跳到", "跳去", "換成", "打開", "開啟", "開", "進入"
         ).any(command::startsWith)
-        return hasPeriod && asksToOpenOrView
+        return hasPeriod && asksToOpen
     }
 
     private fun isPeriodReportQuery(command: String): Boolean {
