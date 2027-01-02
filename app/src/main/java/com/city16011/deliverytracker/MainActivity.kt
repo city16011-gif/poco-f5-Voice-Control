@@ -715,6 +715,8 @@ class MainActivity : AppCompatActivity() {
                 currentTab = 0
                 renderCurrentTab()
             }
+            OverlayService.EXTRA_ACTION_OPEN_LAW_CONFIG_EDITOR -> showEditLawConfigDialog()
+            OverlayService.EXTRA_ACTION_OPEN_TIRE_PRESSURE_EDITOR -> showEditTirePressureDialog()
         }
     }
 
