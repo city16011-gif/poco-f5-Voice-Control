@@ -33,6 +33,8 @@ enum class AssistantOperation {
     DENY_TIME_MUTATION
 }
 
+data class ParsedCashWriteRequest(val ordinal: Int?, val amount: Double?)
+
 data class AssistantResponse(
     val intent: Intent,
     val message: String,
