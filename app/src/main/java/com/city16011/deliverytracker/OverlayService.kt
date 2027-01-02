@@ -644,7 +644,7 @@ class OverlayService : Service() {
 
     private fun extractVoiceAmount(text: String): Double? {
         val amountText = text
-            .replace(Regex("""(?:\\d{4}[年/-])?\\d{1,2}[月/-]\\d{1,2}(?:日|號|号)?"""), "")
+            .replace(Regex("""(?:[0-9]{4}[年/-])?[0-9]{1,2}[月/-][0-9]{1,2}(?:日|號|号)?"""), "")
             .replace(Regex("""第[一二兩三四五六七八九十\\d]+筆"""), "")
         val numeric = Regex("""(?<!\d)\d{1,6}(?:\.\d{1,2})?(?!\d)""").find(amountText)?.value
         if (numeric != null) return numeric.toDoubleOrNull()
