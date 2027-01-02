@@ -93,6 +93,10 @@ internal class VoiceAssistantCore {
             )
         )
 
+    fun parseCashWriteRequest(text: String) = runtime.parseCashWriteRequest(text)
+
+    fun parseOrderOrdinal(text: String): Int? = runtime.parseOrderOrdinal(text)
+
     /** New core extracts report intent/date; APP host performs read-only data access. */
     fun parseReportQuery(text: String, nowEpochMs: Long): ParsedReportQuery? =
         runtime.parseReportQuery(text, nowEpochMs)
