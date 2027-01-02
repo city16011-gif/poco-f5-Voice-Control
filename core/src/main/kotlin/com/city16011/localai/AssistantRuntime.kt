@@ -146,6 +146,13 @@ class AssistantRuntime(
         text.trim().replace(Regex("[\\s，。！!？?、,.；;：:]"), "") == "確認"
 
     /** Parse report intent/date in the runtime; execution remains in the host adapter. */
+    fun parsePeriodReportQuery(text: String, nowEpochMs: Long = System.currentTimeMillis()): ParsedPeriodReportQuery? {
+        check(started) { "Assistant runtime is not ready." }
+        val period = engine.parseReportPeriod(text) ?: return null
+        val metric = reportQueryParser.parse(text, nowEpochMs)?.metric ?: ReportMetric.FULL_REPORT
+        return ParsedPeriodReportQuery(period, metric)
+    }
+
     fun parseReportQuery(text: String, nowEpochMs: Long = System.currentTimeMillis()): ParsedReportQuery? {
         check(started) { "Assistant runtime is not ready." }
         return reportQueryParser.parse(text, nowEpochMs)
