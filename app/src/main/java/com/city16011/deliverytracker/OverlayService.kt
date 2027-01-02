@@ -122,6 +122,7 @@ class OverlayService : Service() {
         val hadPendingWrite = pendingCashWrite != null || pendingOrderWrite != null
         pendingCashWrite = null
         pendingOrderWrite = null
+        voiceAssistantCore?.cancelPendingCashWrite()
         if (hadPendingWrite && voiceConversationActive) {
             speakAiMessage("操作確認已逾時，沒有寫入。", continueConversation = true)
         }
