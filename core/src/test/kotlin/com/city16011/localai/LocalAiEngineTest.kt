@@ -184,6 +184,15 @@ class LocalAiEngineTest {
         assertNull(engine.parseCashWriteRequest("今天現金收入多少？").amount)
     }
 
+
+    @Test
+    fun shortRelativeDateMetricsAreQueriesButCasualStatementsStayChat() {
+        val engine = LocalAiEngine()
+        assertEquals(Intent.QUESTION, engine.process("昨天收入").intent)
+        assertEquals(Intent.QUESTION, engine.process("前天工時").intent)
+        assertEquals(Intent.CHAT, engine.process("我昨天收入不錯").intent)
+    }
+
     @Test
     fun understandsTaiwanWeekAndMonthPhrasesAndReportMetrics() {
         val engine = LocalAiEngine()
