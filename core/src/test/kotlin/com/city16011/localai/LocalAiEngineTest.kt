@@ -229,6 +229,8 @@ class LocalAiEngineTest {
         assertEquals(ReportMetric.RATE_PER_KM, parser.parseMetric("本週平均每公里"))
         assertEquals(ReportMetric.CASH, parser.parseMetric("本週現金收入"))
         assertEquals(ReportMetric.DISTANCE, parser.parseMetric("本週總公里"))
+        assertEquals(ReportMetric.WORK_DURATION, parser.parseMetric("本週接單總時間"))
+        assertEquals(ReportMetric.ORDER_COUNT, parser.parseMetric("本週完成訂單數"))
     }
 
 
