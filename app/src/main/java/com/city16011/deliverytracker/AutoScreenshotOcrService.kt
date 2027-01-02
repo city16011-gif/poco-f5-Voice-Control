@@ -142,6 +142,15 @@ class AutoScreenshotOcrService : Service() {
             orderCreatedAtMs = screenshotDetectedAtMs,
             onComplete = { result ->
                 processing = false
+                result.getOrNull()?.order?.let { order ->
+                    val appEvent = Intent(this, OverlayService::class.java).apply {
+                        action = OverlayService.ACTION_OCR_ORDER_EVENT
+                        putExtra(OverlayService.EXTRA_OCR_ORDER_ID, order.orderId)
+                        putExtra(OverlayService.EXTRA_OCR_HAS_CASH, order.hasCashPayment)
+                        putExtra(OverlayService.EXTRA_OCR_CASH_COLLECTED, order.cashCollected)
+                    }
+                    ContextCompat.startForegroundService(this, appEvent)
+                }
                 val refresh = Intent(this, OverlayService::class.java).apply {
                     action = OverlayService.ACTION_REFRESH
                 }
