@@ -1192,6 +1192,24 @@ class OverlayService : Service() {
                 )
                 return true
             }
+            com.city16011.localai.AssistantOperation.OPEN_LAW_CONFIG_EDITOR -> {
+                val opened = openMainActivity(3, voiceAction = EXTRA_ACTION_OPEN_LAW_CONFIG_EDITOR)
+                speakAiMessage(
+                    if (opened) "好，已開啟專法參數編輯畫面；修改後請在畫面上確認儲存。"
+                    else "目前無法開啟專法參數設定。",
+                    continueConversation = true
+                )
+                return true
+            }
+            com.city16011.localai.AssistantOperation.OPEN_TIRE_PRESSURE_EDITOR -> {
+                val opened = openMainActivity(3, voiceAction = EXTRA_ACTION_OPEN_TIRE_PRESSURE_EDITOR)
+                speakAiMessage(
+                    if (opened) "好，已開啟胎壓設定畫面；修改後請在畫面上確認儲存。"
+                    else "目前無法開啟胎壓設定。",
+                    continueConversation = true
+                )
+                return true
+            }
             com.city16011.localai.AssistantOperation.RUN_SELF_DIAGNOSTIC -> {
                 runFullSelfDiagnostic(openPage = true)
                 return true
@@ -3100,6 +3118,8 @@ class OverlayService : Service() {
         const val EXTRA_ACTION_RELOAD_LATEST_SCREENSHOT = "RELOAD_LATEST_SCREENSHOT"
         const val EXTRA_ACTION_SET_DELIVERY_MODE = "SET_DELIVERY_MODE"
         const val EXTRA_ACTION_SET_MANUAL_MODE = "SET_MANUAL_MODE"
+        const val EXTRA_ACTION_OPEN_LAW_CONFIG_EDITOR = "OPEN_LAW_CONFIG_EDITOR"
+        const val EXTRA_ACTION_OPEN_TIRE_PRESSURE_EDITOR = "OPEN_TIRE_PRESSURE_EDITOR"
         const val EXTRA_SHOW_DIAGNOSTIC = "show_self_diagnostic"
         const val ACTION_RUN_SELF_DIAGNOSTIC = "com.city16011.deliverytracker.action.RUN_SELF_DIAGNOSTIC"
         private const val AI_GUARD_PREFS = "ai_background_guard"
