@@ -221,6 +221,7 @@ class LocalAiEngineTest {
         assertEquals(Intent.QUESTION, engine.process("昨天收入").intent)
         assertEquals(Intent.QUESTION, engine.process("前天工時").intent)
         assertEquals(Intent.CHAT, engine.process("我昨天收入不錯").intent)
+        assertEquals(Intent.FOLLOW_UP, engine.process("那現金").intent)
     }
 
 
