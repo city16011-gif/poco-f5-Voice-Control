@@ -52,7 +52,7 @@ class LocalAiEngine(
             intent = intent,
             reply = respond(intent, previous, text),
             confidence = confidence(intent),
-            operation = if (intent == Intent.COMMAND) resolveOperation(normalize(text)) else null
+            operation = resolveOperation(normalize(text))
         )
     }
 
@@ -248,6 +248,9 @@ class LocalAiEngine(
             OP_HIDE_FLOATING_BALL.any(command::startsWith) -> AssistantOperation.HIDE_FLOATING_BALL
             OP_APP_TO_BACKGROUND.any(command::startsWith) -> AssistantOperation.APP_TO_BACKGROUND
             OP_APP_TO_FOREGROUND.any(command::startsWith) -> AssistantOperation.APP_TO_FOREGROUND
+            OP_QUERY_COMPLETED_ORDERS.any(command::startsWith) -> AssistantOperation.QUERY_COMPLETED_ORDERS
+            OP_QUERY_CASH_STATS.any(command::startsWith) -> AssistantOperation.QUERY_CASH_STATS
+            OP_QUERY_TIRE_PRESSURE.any(command::startsWith) -> AssistantOperation.QUERY_TIRE_PRESSURE
             else -> null
         }
     }
@@ -294,6 +297,18 @@ class LocalAiEngine(
         val OP_SHOW_HOME = listOf("看主頁", "主頁", "我要看主頁", "我想看主頁", "回主頁", "回到主頁", "打開主頁", "我要接單")
         val OP_SHOW_COMPLETED = listOf("看完成頁", "看完成單", "完成頁", "我要看完成頁", "我想看完成頁", "我要看完成單", "我想看完成單", "打開完成頁", "進入完成頁")
         val OP_SHOW_SETTINGS = listOf("看設定", "設定頁", "我要看設定", "我想看設定", "打開設定", "進入設定")
+        val OP_QUERY_COMPLETED_ORDERS = listOf(
+            "查完成訂單", "查一下完成訂單", "看完成訂單", "查完成單", "查一下完成單",
+            "看完成單", "今天完成幾單", "今日完成幾單", "完成訂單有哪些", "完成單有哪些",
+            "完成訂單資料", "完成單資料", "第幾筆完成單", "第幾筆完成訂單"
+        )
+        val OP_QUERY_CASH_STATS = listOf(
+            "現金多少", "現金收入", "現金總額", "今天現金", "今日現金", "查現金", "現金統計",
+            "現金收了多少", "現金有多少"
+        )
+        val OP_QUERY_TIRE_PRESSURE = listOf(
+            "胎壓多少", "查胎壓", "胎壓數值", "胎壓狀態", "前輪胎壓", "後輪胎壓", "胎壓"
+        )
         val OP_SHOW_FLOATING_BALL = listOf(
             "我要看懸浮球", "我想看懸浮球", "給我看懸浮球", "叫出懸浮球",
             "把懸浮球叫出來", "懸浮球叫出來", "懸浮球顯示", "顯示懸浮球",
