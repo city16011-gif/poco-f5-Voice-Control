@@ -34,6 +34,17 @@ class LocalAiEngineTest {
     }
 
     @Test
+    fun routesExistingHomeScreenshotAndModeControls() {
+        val engine = LocalAiEngine()
+        assertEquals(AssistantOperation.START_SCREENSHOT_MONITOR, engine.process("開始監聽截圖").operation)
+        assertEquals(AssistantOperation.START_SCREENSHOT_MONITOR, engine.process("監聽新截圖").operation)
+        assertEquals(AssistantOperation.RELOAD_LATEST_SCREENSHOT, engine.process("重新讀取截圖").operation)
+        assertEquals(AssistantOperation.SET_DELIVERY_MODE, engine.process("切到外送模式").operation)
+        assertEquals(AssistantOperation.SET_MANUAL_MODE, engine.process("切換手動模式").operation)
+        assertNull(engine.process("不要切換手動模式").operation)
+    }
+
+    @Test
     fun recognizesExplicitWholeAppSelfDiagnosticRequest() {
         val engine = LocalAiEngine()
         val spokenSelfCheck = engine.process("助手自檢")
