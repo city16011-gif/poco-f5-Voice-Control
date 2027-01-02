@@ -733,6 +733,21 @@ class OverlayService : Service() {
                     add(Calendar.MONTH, 1)
                 }.timeInMillis
             }
+            com.city16011.localai.ReportPeriod.LAST_MONTH -> {
+                periodName = "上月"
+                end = Calendar.getInstance(Locale.TAIWAN).apply {
+                    timeInMillis = System.currentTimeMillis()
+                    set(Calendar.DAY_OF_MONTH, 1)
+                    set(Calendar.HOUR_OF_DAY, 0)
+                    set(Calendar.MINUTE, 0)
+                    set(Calendar.SECOND, 0)
+                    set(Calendar.MILLISECOND, 0)
+                }.timeInMillis
+                start = Calendar.getInstance(Locale.TAIWAN).apply {
+                    timeInMillis = end
+                    add(Calendar.MONTH, -1)
+                }.timeInMillis
+            }
             com.city16011.localai.ReportPeriod.THIS_WEEK -> {
                 periodName = "本週"
                 start = Calendar.getInstance(Locale.TAIWAN).apply {
@@ -772,7 +787,8 @@ class OverlayService : Service() {
         val perKm = snapshot?.averagePerKm ?: if (totalKm > 0.0) grossFare / totalKm else 0.0
         val income = snapshot?.totalIncome ?: if (
             query.period == com.city16011.localai.ReportPeriod.LAST_WEEK ||
-            query.period == com.city16011.localai.ReportPeriod.THIS_MONTH
+            query.period == com.city16011.localai.ReportPeriod.THIS_MONTH ||
+            query.period == com.city16011.localai.ReportPeriod.LAST_MONTH
         ) {
             orders.sumOf { it.fare - it.cashCollected }
         } else {
