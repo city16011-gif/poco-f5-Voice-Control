@@ -96,6 +96,13 @@ class LocalAiEngine(
         return date.toString()
     }
 
+    fun parseCompletedOrderDetail(input: String): CompletedOrderDetail =
+        if (normalize(input).contains("差額") || normalize(input).contains("專法")) {
+            CompletedOrderDetail.LAW_DIFF
+        } else {
+            CompletedOrderDetail.FULL
+        }
+
     fun parseOrderOrdinal(input: String): Int? {
         val raw = Regex("""第([一二兩三四五六七八九十\d]+)筆""").find(input)?.groupValues?.getOrNull(1)
             ?: return null
