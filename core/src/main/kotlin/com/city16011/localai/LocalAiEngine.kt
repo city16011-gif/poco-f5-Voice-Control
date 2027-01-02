@@ -390,7 +390,7 @@ class LocalAiEngine(
         return when {
             listOf("上週", "上周", "上禮拜", "上個禮拜").any(command::contains) -> ReportPeriod.LAST_WEEK
             listOf("雙週", "雙周", "兩週", "兩周").any(command::contains) -> ReportPeriod.BIWEEK
-            listOf("本月", "這個月", "上個月").any(command::contains) -> ReportPeriod.THIS_MONTH
+            listOf("本月", "這個月").any(command::contains) -> ReportPeriod.THIS_MONTH
             listOf("本週", "本周", "這週", "這周", "這禮拜", "本禮拜").any(command::contains) -> ReportPeriod.THIS_WEEK
             else -> ReportPeriod.TODAY
         }
@@ -399,7 +399,7 @@ class LocalAiEngine(
     private fun isPeriodReportQuery(command: String): Boolean {
         val hasPeriod = listOf(
             "本週", "本周", "這週", "這周", "這禮拜", "本禮拜",
-            "上週", "上周", "上禮拜", "上個禮拜", "本月", "這個月", "上個月",
+            "上週", "上周", "上禮拜", "上個禮拜", "本月", "這個月",
             "雙週", "雙周", "兩週", "兩周"
         )
             .any(command::contains)
