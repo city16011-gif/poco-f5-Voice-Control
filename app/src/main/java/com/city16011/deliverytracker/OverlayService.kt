@@ -815,6 +815,15 @@ class OverlayService : Service() {
     }
 
     private fun parseCompletedDate(question: String): String? {
+        val uberToday = SimpleDateFormat("yyyy-MM-dd", Locale.TAIWAN)
+            .format(java.util.Date(System.currentTimeMillis() - 4L * 60L * 60L * 1000L))
+        if (question.contains("今天") || question.contains("今日")) return uberToday
+        if (question.contains("昨天") || question.contains("昨日")) {
+            val calendar = Calendar.getInstance(Locale.TAIWAN)
+            calendar.timeInMillis = System.currentTimeMillis() - 4L * 60L * 60L * 1000L
+            calendar.add(Calendar.DAY_OF_YEAR, -1)
+            return SimpleDateFormat("yyyy-MM-dd", Locale.TAIWAN).format(calendar.time)
+        }
         val match = Regex("""(?:(\d{4})[年/-])?(\d{1,2})[月/-](\d{1,2})(?:日|號|号)?""").find(question) ?: return null
         val yearText = match.groupValues[1]
         val month = match.groupValues[2].toIntOrNull() ?: return null
@@ -1032,9 +1041,12 @@ class OverlayService : Service() {
             pendingCompletedDateAtMs = 0L
         }
 
-        if (text.contains("查") && (text.contains("完成") || text.contains("訂單") || parseCompletedDate(text) != null)) {
-            val queryDate = parseCompletedDate(text) ?: getSharedPreferences("voice_completed_selection", MODE_PRIVATE)
-                .getString("date", null) ?: SimpleDateFormat("yyyy-MM-dd", Locale.TAIWAN)
+        val asksForCompletedOrders = listOf(
+            "查", "看", "報", "念", "讀", "列出", "我要訂單", "訂單資料", "完成單", "完成訂單"
+        ).any(text::contains) && (text.contains("訂單") || text.contains("完成") || parseCompletedDate(text) != null)
+        if (asksForCompletedOrders) {
+            // 沒有明確日期時一律查 Uber 今日，不沿用上次選過的日期。
+            val queryDate = parseCompletedDate(text) ?: SimpleDateFormat("yyyy-MM-dd", Locale.TAIWAN)
                 .format(java.util.Date(System.currentTimeMillis() - 4L * 60L * 60L * 1000L))
             if (completedOrdinal != null) {
                 speakAiMessage(completedOrderReply(text, queryDate), continueConversation = true)
