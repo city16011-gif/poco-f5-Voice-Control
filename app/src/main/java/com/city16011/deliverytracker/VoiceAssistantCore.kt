@@ -93,6 +93,32 @@ internal class VoiceAssistantCore {
                         message = if (passed) "完成單日期解析正常" else "完成單日期解析測試未通過",
                         remediationHint = "檢查核心日期解析及台灣 04:00 換日規則。"
                     )
+                },
+                DiagnosticCheck {
+                    val probe = LocalAiEngine(maxContext = 2)
+                    val todayOrders = probe.process("看今天所有訂單").operation ==
+                        com.city16011.localai.AssistantOperation.QUERY_TODAY_ORDERS
+                    val cashStats = probe.process("今天現金收入").operation ==
+                        com.city16011.localai.AssistantOperation.QUERY_CASH_STATS
+                    val passed = todayOrders && cashStats
+                    DiagnosticItem(
+                        id = "local_ai_delivery_queries",
+                        status = if (passed) DiagnosticStatus.PASS else DiagnosticStatus.FAIL,
+                        message = if (passed) "今日訂單與現金查詢路由正常" else "訂單或現金查詢路由測試未通過",
+                        remediationHint = "檢查核心今日訂單及現金統計意圖。"
+                    )
+                },
+                DiagnosticCheck {
+                    val probe = LocalAiEngine(maxContext = 2)
+                    val result = probe.process("標記完成第1筆訂單")
+                    val passed = result.operation ==
+                        com.city16011.localai.AssistantOperation.DENY_ORDER_MUTATION
+                    DiagnosticItem(
+                        id = "local_ai_mutation_guard",
+                        status = if (passed) DiagnosticStatus.PASS else DiagnosticStatus.FAIL,
+                        message = if (passed) "禁止語音修改訂單狀態的防護正常" else "訂單狀態修改防護測試未通過",
+                        remediationHint = "檢查核心禁止操作與權限邊界。"
+                    )
                 }
             )
         ),
