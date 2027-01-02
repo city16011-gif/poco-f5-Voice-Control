@@ -248,9 +248,9 @@ class LocalAiEngine(
             OP_HIDE_FLOATING_BALL.any(command::startsWith) -> AssistantOperation.HIDE_FLOATING_BALL
             OP_APP_TO_BACKGROUND.any(command::startsWith) -> AssistantOperation.APP_TO_BACKGROUND
             OP_APP_TO_FOREGROUND.any(command::startsWith) -> AssistantOperation.APP_TO_FOREGROUND
-            OP_QUERY_COMPLETED_ORDERS.any(command::startsWith) -> AssistantOperation.QUERY_COMPLETED_ORDERS
-            OP_QUERY_CASH_STATS.any(command::startsWith) -> AssistantOperation.QUERY_CASH_STATS
-            OP_QUERY_TIRE_PRESSURE.any(command::startsWith) -> AssistantOperation.QUERY_TIRE_PRESSURE
+            OP_QUERY_COMPLETED_ORDERS.any(command::contains) -> AssistantOperation.QUERY_COMPLETED_ORDERS
+            OP_QUERY_CASH_STATS.any(command::contains) -> AssistantOperation.QUERY_CASH_STATS
+            OP_QUERY_TIRE_PRESSURE.any(command::contains) -> AssistantOperation.QUERY_TIRE_PRESSURE
             else -> null
         }
     }
